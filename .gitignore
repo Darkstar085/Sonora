@@ -1,18 +1,25 @@
+# Gradle & Android
+.gradle/
+/build/
+.kotlin/
+.externalNativeBuild/
+.cxx/
+/captures/
+*.apk
+*.aab
+*.ap_
+
+# IDE
 *.iml
-.gradle
-/local.properties
-.idea
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
+.idea/
 .DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+
+# Signing & Local Config
 local.properties
+keystore.properties
 *.jks
-/keystore.properties
+*.keystore
+
+# Python
+__pycache__/
+*.py[cod]

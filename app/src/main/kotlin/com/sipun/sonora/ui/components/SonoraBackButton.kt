@@ -1,6 +1,7 @@
 package com.sipun.sonora.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,7 +29,12 @@ fun SonoraBackButton(
             .size(48.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+            )
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                shape = RoundedCornerShape(16.dp),
             ),
     ) {
         Icon(

@@ -471,7 +471,13 @@ fun NowPlayingScreen(
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 0.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .basicMarquee(
+                                iterations = Int.MAX_VALUE,
+                                initialDelayMillis = 1_000,
+                                repeatDelayMillis = 1_000,
+                            ),
                     )
                 }
             }
@@ -484,8 +490,8 @@ fun NowPlayingScreen(
             ) { currentSongId ->
                 Box(
                     Modifier
-                        .fillMaxWidth(0.82f)
-                        .widthIn(max = 340.dp)
+                        .fillMaxWidth(0.86f)
+                        .widthIn(max = 368.dp)
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(30.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
@@ -507,7 +513,7 @@ fun NowPlayingScreen(
                 }
             }
 
-            Spacer(Modifier.height(38.dp))
+            Spacer(Modifier.height(22.dp))
 
             Surface(
                 modifier = Modifier
