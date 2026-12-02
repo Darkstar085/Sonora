@@ -28,6 +28,7 @@ import kotlin.math.pow
 class SonoraPlaybackService : MediaSessionService() {
     private val preferences by lazy { SonoraPreferences(applicationContext) }
     private val transitionHandler = Handler(Looper.getMainLooper())
+    private val nonGaplessResumeRunnable = Runnable { activePlayer?.play() }
     private val audioBecomingNoisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?, intent: Intent?) {
             if (intent?.action != AudioManager.ACTION_AUDIO_BECOMING_NOISY) return
@@ -146,6 +147,7 @@ class SonoraPlaybackService : MediaSessionService() {
     override fun onDestroy() {
         unregisterReceiver(audioBecomingNoisyReceiver)
         transitionHandler.removeCallbacks(transitionRunnable)
+        transitionHandler.removeCallbacks(nonGaplessResumeRunnable)
         cancelCrossfade()
         mediaSession?.release()
         mediaSession = null
@@ -169,6 +171,7 @@ class SonoraPlaybackService : MediaSessionService() {
             mediaItem: androidx.media3.common.MediaItem?,
             reason: Int,
         ) {
+            transitionHandler.removeCallbacks(nonGaplessResumeRunnable)
             val active = activePlayer ?: return
 
             if (crossfadePlayer != null) {
@@ -187,6 +190,9 @@ class SonoraPlaybackService : MediaSessionService() {
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                transitionHandler.removeCallbacks(nonGaplessResumeRunnable)
+            }
             if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
                 cancelCrossfade()
                 endExternalPlayback()
@@ -196,10 +202,21 @@ class SonoraPlaybackService : MediaSessionService() {
                 preferences.crossfadeSeconds() == 0 &&
                 !preferences.gaplessPlayback()
             ) {
+                transitionHandler.removeCallbacks(nonGaplessResumeRunnable)
                 transitionHandler.postDelayed(
-                    { activePlayer?.play() },
+                    nonGaplessResumeRunnable,
                     NON_GAPLESS_DELAY_MS,
                 )
+            }
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                transitionHandler.removeCallbacks(nonGaplessResumeRunnable)
             }
         }
 
@@ -289,6 +306,11 @@ class SonoraPlaybackService : MediaSessionService() {
     private fun updateCrossfade(active: ExoPlayer) {
         val next = crossfadePlayer ?: return
 
+        if (next.playerError != null) {
+            cancelCrossfade()
+            return
+        }
+
         if (active.currentMediaItemIndex == crossfadeTargetIndex) {
             finalizeCrossfade(active, next)
             return
@@ -296,7 +318,6 @@ class SonoraPlaybackService : MediaSessionService() {
 
         if (active.currentMediaItemIndex != crossfadeFromIndex) {
             cancelCrossfade()
-            active.volume = 1f
             return
         }
 
@@ -378,13 +399,13 @@ class SonoraPlaybackService : MediaSessionService() {
                     when (val key = entry.description?.trim()?.uppercase()) {
                         "REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_ALBUM_GAIN" -> {
                             if (gainDb == null || key == "REPLAYGAIN_TRACK_GAIN") {
-                                gainDb = parseGainDb(entry.values.first())
+                                gainDb = entry.values.firstOrNull()?.let(::parseGainDb)
                             }
                         }
 
                         "REPLAYGAIN_TRACK_PEAK", "REPLAYGAIN_ALBUM_PEAK" -> {
                             if (peak == null || key == "REPLAYGAIN_TRACK_PEAK") {
-                                peak = entry.values.first().toFloatOrNull()
+                                peak = entry.values.firstOrNull()?.toFloatOrNull()
                             }
                         }
                     }
@@ -432,9 +453,15 @@ class SonoraPlaybackService : MediaSessionService() {
             player.volume = normalizationVolumes[player] ?: 1f
         } else {
             normalizationVolumes[player] = 1f
+            val sessionId = player.audioSessionId
+            if (sessionId == C.AUDIO_SESSION_ID_UNSET || sessionId == 0) {
+                releaseNormalizationEffect(player)
+                player.volume = 1f
+                return
+            }
             try {
                 val enhancer =
-                    normalizationEffects[player] ?: LoudnessEnhancer(player.audioSessionId).also {
+                    normalizationEffects[player] ?: LoudnessEnhancer(sessionId).also {
                         normalizationEffects[player] = it
                     }
                 enhancer.setTargetGain((safeGain * 100f).toInt())

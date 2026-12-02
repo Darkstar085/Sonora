@@ -133,6 +133,11 @@ object AudioMetadataEditor {
             audioSuffix(context, audioUri),
             context.cacheDir,
         )
+        val backupTemp = File.createTempFile(
+            "sonora-backup-",
+            audioSuffix(context, audioUri),
+            context.cacheDir,
+        )
         val imageTemp = if (artworkChanged && artworkUri != null) {
             File.createTempFile(
                 "sonora-art-",
@@ -149,6 +154,7 @@ object AudioMetadataEditor {
                 requireNotNull(input) { "Unable to read the audio file." }
                 audioTemp.outputStream().use { output -> input.copyTo(output) }
             }
+            audioTemp.copyTo(backupTemp, overwrite = true)
 
             val audioPath = Path(audioTemp.absolutePath)
             val audioFile = AudioTagger.read(audioPath)
@@ -199,8 +205,15 @@ object AudioMetadataEditor {
                     requireNotNull(output) { "Unable to write the audio file." }
                     audioTemp.inputStream().use { input -> input.copyTo(output) }
                 }
-            } catch (_: SecurityException) {
+            } catch (e: SecurityException) {
                 throw MediaWriteAccessRequiredException()
+            } catch (e: Throwable) {
+                runCatching {
+                    resolver.openOutputStream(audioUri, "wt")?.use { output ->
+                        backupTemp.inputStream().use { input -> input.copyTo(output) }
+                    }
+                }
+                throw e
             }
 
             val mediaStoreUpdated = runCatching {
@@ -225,6 +238,7 @@ object AudioMetadataEditor {
             }
         } finally {
             audioTemp.delete()
+            backupTemp.delete()
             imageTemp?.delete()
             normalizedImageTemp?.delete()
         }

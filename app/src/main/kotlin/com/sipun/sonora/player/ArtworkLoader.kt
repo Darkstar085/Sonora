@@ -15,13 +15,16 @@ internal class ArtworkLoader(private val context: Context) {
     companion object {
         private const val MAX_ARTWORK_SIZE = 512
         private const val MAX_ARTWORK_BYTES = 2 * 1024 * 1024
-        private val memoryCache = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+        private const val MAX_MEMORY_CACHE_BYTES = 20 * 1024 * 1024
+        private val memoryCache = object : android.util.LruCache<String, ByteArray>(MAX_MEMORY_CACHE_BYTES) {
+            override fun sizeOf(key: String, value: ByteArray): Int = value.size
+        }
     }
 
     fun extractEmbeddedArtwork(uri: Uri?): ByteArray? {
         if (uri == null) return null
         val cacheKey = uri.toString()
-        memoryCache[cacheKey]?.let { return it }
+        memoryCache.get(cacheKey)?.let { return it }
 
         val retriever = MediaMetadataRetriever()
         val result = try {
@@ -38,7 +41,7 @@ internal class ArtworkLoader(private val context: Context) {
             retriever.release()
         }
         if (result != null) {
-            memoryCache[cacheKey] = result
+            memoryCache.put(cacheKey, result)
         }
         return result
     }
@@ -46,7 +49,7 @@ internal class ArtworkLoader(private val context: Context) {
     fun loadArtwork(uri: Uri?): ByteArray? {
         if (uri == null) return null
         val cacheKey = uri.toString()
-        memoryCache[cacheKey]?.let { return it }
+        memoryCache.get(cacheKey)?.let { return it }
 
         val result = try {
             context.contentResolver.openInputStream(uri)?.use { input ->
@@ -57,7 +60,7 @@ internal class ArtworkLoader(private val context: Context) {
             null
         }
         if (result != null) {
-            memoryCache[cacheKey] = result
+            memoryCache.put(cacheKey, result)
         }
         return result
     }
@@ -82,19 +85,21 @@ internal class ArtworkLoader(private val context: Context) {
             }
         }.getOrNull() ?: ".audio"
 
-        val temp = File.createTempFile("sonora-artwork-", suffix, context.cacheDir)
+        var temp: File? = null
         return try {
+            val file = File.createTempFile("sonora-artwork-", suffix, context.cacheDir)
+            temp = file
             context.contentResolver.openInputStream(uri).use { input ->
                 requireNotNull(input)
-                temp.outputStream().use { output -> input.copyTo(output) }
+                file.outputStream().use { output -> input.copyTo(output) }
             }
-            AudioTagger.read(Path(temp.absolutePath)).tag.artworks
+            AudioTagger.read(Path(file.absolutePath)).tag.artworks
                 .firstOrNull()?.data
                 ?.let { if (it.size <= MAX_ARTWORK_BYTES) it else resizeArtwork(it) }
         } catch (_: Exception) {
             null
         } finally {
-            temp.delete()
+            temp?.delete()
         }
     }
 

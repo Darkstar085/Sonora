@@ -82,7 +82,7 @@ def verify():
 
 def previous_tags():
     repo = os.environ["GITHUB_REPOSITORY"]
-    return output(
+    tags = output(
         [
             "gh",
             "release",
@@ -92,11 +92,12 @@ def previous_tags():
             "--limit",
             "100",
             "--json",
-            "tagName",
+            "tagName,isPrerelease",
             "--jq",
-            ".[].tagName",
+            ".[] | select(.isPrerelease == false) | .tagName",
         ]
     ).splitlines()
+    return [t for t in tags if re.match(r"^v\d+\.\d+\.\d+", t)]
 
 
 def notes():
