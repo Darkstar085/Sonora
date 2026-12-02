@@ -1,6 +1,8 @@
 package com.sipun.sonora.data.preferences
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 
 internal class LibraryPreferences(context: Context) {
     private val preferences = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
@@ -27,10 +29,25 @@ internal class LibraryPreferences(context: Context) {
         preferences.getStringSet(PLAYLISTS, emptySet())
             .orEmpty()
             .mapNotNull { encoded ->
-                val parts = encoded.split('|', limit = 3)
-                if (parts.size != 3) return@mapNotNull null
-                val ids = parts[2].split(',').mapNotNull(String::toLongOrNull)
-                SonoraPlaylist(parts[0], parts[1], ids)
+                if (encoded.startsWith("{")) {
+                    runCatching {
+                        val json = JSONObject(encoded)
+                        val id = json.getString("id")
+                        val name = json.getString("name")
+                        val songIdsArray = json.optJSONArray("songIds") ?: JSONArray()
+                        val ids = buildList(songIdsArray.length()) {
+                            for (i in 0 until songIdsArray.length()) {
+                                add(songIdsArray.getLong(i))
+                            }
+                        }
+                        SonoraPlaylist(id, name, ids)
+                    }.getOrNull()
+                } else {
+                    val parts = encoded.split('|', limit = 3)
+                    if (parts.size != 3) return@mapNotNull null
+                    val ids = parts[2].split(',').mapNotNull(String::toLongOrNull)
+                    SonoraPlaylist(parts[0], parts[1], ids)
+                }
             }
             .sortedBy { it.name.lowercase() }
 
@@ -114,8 +131,11 @@ internal class LibraryPreferences(context: Context) {
             .putStringSet(
                 PLAYLISTS,
                 playlists.map { playlist ->
-                    playlist.id + "|" + playlist.name.replace("|", " ") + "|" +
-                            playlist.songIds.joinToString(",")
+                    JSONObject().apply {
+                        put("id", playlist.id)
+                        put("name", playlist.name)
+                        put("songIds", JSONArray(playlist.songIds))
+                    }.toString()
                 }.toSet(),
             )
             .apply()

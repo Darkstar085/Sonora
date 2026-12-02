@@ -64,6 +64,8 @@ import com.sipun.sonora.ui.components.SonoraSearchBar
 import com.sipun.sonora.ui.theme.BrushScriptFont
 import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.accentGradientTint
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private val tabs = listOf(
@@ -94,7 +96,7 @@ fun HomeScreen(
     onOpenPlaylist: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val metadataRefreshVersion by AndroidMusicRepository.refreshVersion.collectAsState()
+    val metadataRefreshVersion by AndroidMusicRepository.refreshVersion.collectAsStateWithLifecycle()
     val repository = remember(context, metadataRefreshVersion) { AndroidMusicRepository(context) }
     val preferences = remember(context) { SonoraPreferences(context) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -106,7 +108,7 @@ fun HomeScreen(
     var loadError by remember { mutableStateOf<String?>(null) }
     var favoriteIds by remember { mutableStateOf(preferences.favoriteIds()) }
     var playlists by remember { mutableStateOf(preferences.playlists()) }
-    val playerState by playerController.state.collectAsState()
+    val playerState by playerController.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(metadataRefreshVersion) {
         repository.invalidateCache()
@@ -116,6 +118,8 @@ fun HomeScreen(
             songs = repository.songs()
             favoriteIds = preferences.favoriteIds()
             playlists = preferences.playlists()
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: SecurityException) {
             loadError = context.getString(R.string.home_permission_error)
         } catch (error: Exception) {

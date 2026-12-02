@@ -31,7 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,7 +56,7 @@ import com.sipun.sonora.ui.theme.accentGradientTint
 @Composable
 fun LibraryScreen(playerController: PlayerController, onOpenNowPlaying: () -> Unit) {
     val context = LocalContext.current
-    val metadataRefreshVersion by AndroidMusicRepository.refreshVersion.collectAsState()
+    val metadataRefreshVersion by AndroidMusicRepository.refreshVersion.collectAsStateWithLifecycle()
     val repository = remember(context, metadataRefreshVersion) { AndroidMusicRepository(context) }
     val permission = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO
@@ -73,7 +73,7 @@ fun LibraryScreen(playerController: PlayerController, onOpenNowPlaying: () -> Un
     var songs by remember { mutableStateOf<List<Song>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     val preferences = remember(context) { SonoraPreferences(context) }
-    val playerState by playerController.state.collectAsState()
+    val playerState by playerController.state.collectAsStateWithLifecycle()
     var playlistSongId by remember { mutableStateOf<Long?>(null) }
     var favoriteIds by remember { mutableStateOf(preferences.favoriteIds()) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {

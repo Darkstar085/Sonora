@@ -26,7 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,8 +62,8 @@ fun PlaylistDetailScreen(
     onOpenArtist: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val metadataRefreshVersion by AndroidMusicRepository.refreshVersion.collectAsState()
-    val playerState by playerController.state.collectAsState()
+    val metadataRefreshVersion by AndroidMusicRepository.refreshVersion.collectAsStateWithLifecycle()
+    val playerState by playerController.state.collectAsStateWithLifecycle()
     val repository = remember(context, metadataRefreshVersion) { AndroidMusicRepository(context) }
     val preferences = remember(context) { SonoraPreferences(context) }
     var playlist by remember {

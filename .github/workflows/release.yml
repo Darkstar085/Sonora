@@ -45,6 +45,9 @@ jobs:
       - name: Validate release version
         run: python3 .github/scripts/release.py validate "${{ inputs.version }}"
 
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest
+
       - name: Build release APK
         env:
           ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/sonora-release.jks
