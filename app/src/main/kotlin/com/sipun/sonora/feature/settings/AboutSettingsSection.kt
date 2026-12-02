@@ -1,7 +1,7 @@
 package com.sipun.sonora.feature.settings
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -157,10 +157,11 @@ internal fun AboutSettingsSection(
             title = stringResource(R.string.about_source_title),
             subtitle = stringResource(R.string.about_source_detail),
             onClick = {
-                runCatching {
+                try {
                     context.startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse(SONORA_REPOSITORY)),
+                        Intent(Intent.ACTION_VIEW, SONORA_REPOSITORY.toUri()),
                     )
+                } catch (_: Exception) {
                 }
             },
         )
@@ -169,10 +170,11 @@ internal fun AboutSettingsSection(
             title = stringResource(R.string.about_contact_title),
             subtitle = stringResource(R.string.about_contact_telegram_detail),
             onClick = {
-                runCatching {
+                try {
                     context.startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/Darkstar085")),
+                        Intent(Intent.ACTION_VIEW, "https://t.me/Darkstar085".toUri()),
                     )
+                } catch (_: Exception) {
                 }
             },
         )
@@ -187,13 +189,14 @@ internal fun AboutSettingsSection(
             title = stringResource(R.string.about_license_title),
             subtitle = stringResource(R.string.about_license_detail),
             onClick = {
-                runCatching {
+                try {
                     context.startActivity(
                         Intent(
                             Intent.ACTION_VIEW,
-                            Uri.parse("$SONORA_REPOSITORY/blob/main/LICENSE"),
+                            "$SONORA_REPOSITORY/blob/main/LICENSE".toUri(),
                         ),
                     )
+                } catch (_: Exception) {
                 }
             },
         )
@@ -255,13 +258,14 @@ internal fun AboutSettingsSection(
                         subtitle = stringResource(R.string.about_support_upi_detail),
                         onClick = {
                             showSupportSheet = false
-                            runCatching {
+                            try {
                                 context.startActivity(
                                     Intent(
                                         Intent.ACTION_VIEW,
-                                        Uri.parse("upi://pay?pa=darkstar085@upi&pn=Sonora&cu=INR"),
+                                        "upi://pay?pa=darkstar085@upi&pn=Sonora&cu=INR".toUri(),
                                     ),
                                 )
+                            } catch (_: Exception) {
                             }
                         },
                     )
@@ -271,13 +275,14 @@ internal fun AboutSettingsSection(
                         subtitle = stringResource(R.string.about_support_paypal_detail),
                         onClick = {
                             showSupportSheet = false
-                            runCatching {
+                            try {
                                 context.startActivity(
                                     Intent(
                                         Intent.ACTION_VIEW,
-                                        Uri.parse("https://paypal.me/Sipun"),
+                                        "https://paypal.me/Sipun".toUri(),
                                     ),
                                 )
+                            } catch (_: Exception) {
                             }
                         },
                     )
@@ -287,13 +292,14 @@ internal fun AboutSettingsSection(
                         subtitle = stringResource(R.string.about_support_kofi_detail),
                         onClick = {
                             showSupportSheet = false
-                            runCatching {
+                            try {
                                 context.startActivity(
                                     Intent(
                                         Intent.ACTION_VIEW,
-                                        Uri.parse("https://ko-fi.com/darkstar085"),
+                                        "https://ko-fi.com/darkstar085".toUri(),
                                     ),
                                 )
+                            } catch (_: Exception) {
                             }
                         },
                     )

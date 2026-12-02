@@ -35,11 +35,9 @@ def apk_path():
     return Path(os.environ.get("GITHUB_WORKSPACE", ".")) / name
 
 
-def validate(requested):
+def validate(requested=""):
     version, _, _ = version_info()
-    if not requested:
-        raise SystemExit("Release version is required.")
-    if version != requested:
+    if requested and version != requested:
         raise SystemExit(
             f"Requested version {requested} does not match app version {version}."
         )
@@ -319,7 +317,7 @@ def main():
         notify()
     else:
         raise SystemExit(
-            "Usage: release.py {validate|build|verify|notes|manifest|release|notify} [version]"
+            "Usage: release.py {validate|build|verify|notes|manifest|release|notify}"
         )
 
 

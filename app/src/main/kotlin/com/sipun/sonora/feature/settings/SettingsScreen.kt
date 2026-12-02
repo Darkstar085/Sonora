@@ -1,16 +1,17 @@
 package com.sipun.sonora.feature.settings
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.WallpaperManager
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
+import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -224,52 +225,57 @@ fun SettingsScreen(
 
     fun openMediaManagementSettings() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            runCatching {
+            try {
                 context.startActivity(
                     Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA).apply {
-                        data = Uri.parse("package:" + context.packageName)
+                        data = "package:${context.packageName}".toUri()
                     },
                 )
+            } catch (_: Exception) {
             }
         }
     }
 
     fun openRingtoneSettings() {
-        runCatching {
+        try {
             context.startActivity(
                 Intent(
                     Settings.ACTION_MANAGE_WRITE_SETTINGS,
-                    Uri.parse("package:" + context.packageName),
+                    "package:${context.packageName}".toUri(),
                 ),
             )
+        } catch (_: Exception) {
         }
     }
 
     fun openInstallPermissionSettings() {
-        runCatching {
+        try {
             context.startActivity(
                 Intent(
                     Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:" + context.packageName),
+                    "package:${context.packageName}".toUri(),
                 ),
             )
+        } catch (_: Exception) {
         }
     }
 
+    @SuppressLint("BatteryLife")
     fun openBatterySettings(enable: Boolean) {
         val action = if (enable) {
             Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
         } else {
             Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
         }
-        runCatching {
+        try {
             context.startActivity(
                 Intent(action).apply {
                     if (enable) {
-                        data = Uri.parse("package:" + context.packageName)
+                        data = "package:${context.packageName}".toUri()
                     }
                 },
             )
+        } catch (_: Exception) {
         }
     }
 

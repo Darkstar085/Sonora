@@ -1,6 +1,5 @@
 package com.sipun.sonora.ui.components
 
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +18,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import coil3.compose.AsyncImage
+import com.sipun.sonora.R
 import com.sipun.sonora.domain.Song
 import com.sipun.sonora.player.ArtworkLoader
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +33,7 @@ fun SongArtworkImage(
     song: Song,
     modifier: Modifier = Modifier,
     artworkData: ByteArray? = null,
-    contentDescription: String? = "Album artwork",
+    contentDescription: String? = stringResource(R.string.album_artwork),
 ) {
     val context = LocalContext.current
     val artworkLoader = remember(context) { ArtworkLoader(context.applicationContext) }
@@ -50,7 +52,7 @@ fun SongArtworkImage(
         }
         scope.launch {
             embeddedArtwork = withContext(Dispatchers.IO) {
-                artworkLoader.extractEmbeddedArtwork(Uri.parse(song.uri))
+                artworkLoader.extractEmbeddedArtwork(song.uri.toUri())
             }
             useEmbeddedArtwork = true
         }

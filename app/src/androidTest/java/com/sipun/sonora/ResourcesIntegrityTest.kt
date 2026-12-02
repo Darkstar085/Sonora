@@ -18,9 +18,15 @@ class ResourcesIntegrityTest {
     @Test
     fun formattedStringResources_renderExpectedValues() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEqualsContains(context.getString(R.string.delete_playlist_message, "Favorites"), "Favorites")
+        assertEqualsContains(
+            context.getString(R.string.delete_playlist_message, "Favorites"),
+            "Favorites"
+        )
         assertEqualsContains(context.getString(R.string.home_no_search_results, "Arijit"), "Arijit")
-        assertEqualsContains(context.getString(R.string.settings_crossfade_value, 4), "4")
+        assertEqualsContains(
+            context.resources.getQuantityString(R.plurals.settings_crossfade_value, 4, 4),
+            "4"
+        )
         assertEqualsContains(context.getString(R.string.about_version_format, "3.1"), "3.1")
         assertFalse(context.getString(R.string.action_add_folder).contains("..."))
     }
@@ -41,6 +47,9 @@ class ResourcesIntegrityTest {
     }
 
     private fun assertEqualsContains(actual: String, expectedSubstring: String) {
-        assertTrue("Expected '$actual' to contain '$expectedSubstring'", actual.contains(expectedSubstring))
+        assertTrue(
+            "Expected '$actual' to contain '$expectedSubstring'",
+            actual.contains(expectedSubstring)
+        )
     }
 }

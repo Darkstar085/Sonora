@@ -17,13 +17,14 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
-import android.net.Uri
 import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.createBitmap
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -75,11 +76,12 @@ class SonoraWidgetProvider : AppWidgetProvider() {
                                         .setTitle(song.title)
                                         .setArtist(song.artist)
                                         .setAlbumTitle(song.album)
-                                        .setArtworkUri(song.albumArtUri?.let(Uri::parse))
+                                        .setArtworkUri(song.albumArtUri?.let(String::toUri))
                                         .build(),
                                 )
                                 .build(),
-                            if (prefs.resumePlayback()) prefs.lastPlayedPositionMs().coerceAtLeast(0L) else 0L,
+                            if (prefs.resumePlayback()) prefs.lastPlayedPositionMs()
+                                .coerceAtLeast(0L) else 0L,
                         )
                         controller.prepare()
                         controller.play()
@@ -197,10 +199,11 @@ class SonoraWidgetProvider : AppWidgetProvider() {
                     views.setViewVisibility(R.id.widget_artwork_icon, View.VISIBLE)
                 }
             } else {
-                views.setTextViewText(R.id.widget_song_title, "Sonora Music")
-                views.setTextViewText(R.id.widget_song_artist, "No song playing")
-                views.setTextViewText(R.id.widget_time_current, "0:00")
-                views.setTextViewText(R.id.widget_time_total, "0:00")
+                val timePlaceholder = context.getString(R.string.widget_time_placeholder)
+                views.setTextViewText(R.id.widget_song_title, context.getString(R.string.widget_default_title))
+                views.setTextViewText(R.id.widget_song_artist, context.getString(R.string.widget_default_subtitle))
+                views.setTextViewText(R.id.widget_time_current, timePlaceholder)
+                views.setTextViewText(R.id.widget_time_total, timePlaceholder)
                 views.setProgressBar(R.id.widget_progress, 100, 0, false)
                 views.setImageViewResource(R.id.widget_btn_play_pause, R.drawable.ic_widget_play)
                 views.setImageViewResource(R.id.widget_artwork, R.drawable.widget_artwork_bg)
@@ -293,18 +296,23 @@ class SonoraWidgetProvider : AppWidgetProvider() {
                 when {
                     themePrefs.dynamicColor.value -> {
                         val isNight = (context.resources.configuration.uiMode and
-                            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-                        val darkTheme = themePrefs.pureBlack.value || when (themePrefs.theme.value) {
-                            AppTheme.SYSTEM -> isNight
-                            AppTheme.LIGHT -> false
-                            AppTheme.DARK -> true
-                        }
+                                Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+                        val darkTheme =
+                            themePrefs.pureBlack.value || when (themePrefs.theme.value) {
+                                AppTheme.SYSTEM -> isNight
+                                AppTheme.LIGHT -> false
+                                AppTheme.DARK -> true
+                            }
                         val seed = WallpaperManager.getInstance(context)
                             .getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
                             ?.primaryColor
                             ?.let { Color(it.toArgb()) }
                             ?: Color(0xFFE92B2B)
-                        wallpaperPalette(seed, themePrefs.dynamicPalette.value, darkTheme).primary.toArgb()
+                        wallpaperPalette(
+                            seed,
+                            themePrefs.dynamicPalette.value,
+                            darkTheme
+                        ).primary.toArgb()
                     }
 
                     themePrefs.accentStyle.value == AccentStyle.GRADIENT -> {
@@ -339,13 +347,17 @@ class SonoraWidgetProvider : AppWidgetProvider() {
             val appContext = context.applicationContext
             val future = MediaController.Builder(
                 appContext,
-                SessionToken(appContext, ComponentName(appContext, SonoraPlaybackService::class.java)),
+                SessionToken(
+                    appContext,
+                    ComponentName(appContext, SonoraPlaybackService::class.java)
+                ),
             ).buildAsync()
             future.addListener({
-                runCatching {
+                try {
                     val controller = future.get()
                     action(controller)
                     MediaController.releaseFuture(future)
+                } catch (_: Exception) {
                 }
             }, ContextCompat.getMainExecutor(appContext))
         }
@@ -361,7 +373,7 @@ class SonoraWidgetProvider : AppWidgetProvider() {
             val artUriStr = song.albumArtUri
             if (!artUriStr.isNullOrBlank()) {
                 try {
-                    val uri = Uri.parse(artUriStr)
+                    val uri = artUriStr.toUri()
                     val inputStream: InputStream? = context.contentResolver.openInputStream(uri)
                     val original = BitmapFactory.decodeStream(inputStream)
                     inputStream?.close()
@@ -375,7 +387,7 @@ class SonoraWidgetProvider : AppWidgetProvider() {
             if (song.uri.isNotBlank()) {
                 try {
                     val artworkLoader = ArtworkLoader(context.applicationContext)
-                    val bytes = artworkLoader.extractEmbeddedArtwork(Uri.parse(song.uri))
+                    val bytes = artworkLoader.extractEmbeddedArtwork(song.uri.toUri())
                     if (bytes != null) {
                         val original = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                         if (original != null) {
@@ -391,7 +403,7 @@ class SonoraWidgetProvider : AppWidgetProvider() {
         private fun getRoundedCornerBitmap(bitmap: Bitmap, cornerRadiusDp: Float): Bitmap {
             val width = bitmap.width
             val height = bitmap.height
-            val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val output = createBitmap(width, height)
             val canvas = Canvas(output)
             val paint = Paint().apply { isAntiAlias = true }
             val rect = Rect(0, 0, width, height)

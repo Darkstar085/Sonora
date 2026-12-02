@@ -1,14 +1,17 @@
 package com.sipun.sonora.data.preferences
 
 import android.content.Context
+import androidx.core.content.edit
+import com.sipun.sonora.R
 import com.sipun.sonora.domain.Song
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal class PlaybackPreferences(context: Context) {
+    private val appContext = context.applicationContext
     private val preferences =
-        context.applicationContext.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
 
     init {
         ensureInitialized(preferences)
@@ -39,25 +42,23 @@ internal class PlaybackPreferences(context: Context) {
             mutable.take(MAX_LISTENING_HISTORY)
         }
         val clampedPos = positionMs.coerceAtLeast(0L)
-        preferences.edit()
-            .putLong(LAST_PLAYED_ID, song.id)
-            .putString(LAST_PLAYED_TITLE, song.title)
-            .putString(LAST_PLAYED_ARTIST, song.artist)
-            .putString(LAST_PLAYED_ALBUM, song.album)
-            .putString(LAST_PLAYED_URI, song.uri)
-            .putString(LAST_PLAYED_ART, song.albumArtUri)
-            .putLong(LAST_PLAYED_POSITION, clampedPos)
-            .putLong(LAST_PLAYED_DURATION, durationMs.coerceAtLeast(0L))
-            .putBoolean(KEY_IS_PLAYING, isPlaying)
-            .putBoolean(KEY_SHUFFLE_ENABLED, shuffleEnabled)
-            .putInt(KEY_REPEAT_MODE, repeatMode)
-            .putLong("${LAST_PLAYED_POSITION}_${song.id}", clampedPos)
-            .apply {
-                if (updatedHistory !== currentHistory) {
-                    putString(LISTENING_HISTORY, updatedHistory.joinToString(","))
-                }
+        preferences.edit {
+            putLong(LAST_PLAYED_ID, song.id)
+            putString(LAST_PLAYED_TITLE, song.title)
+            putString(LAST_PLAYED_ARTIST, song.artist)
+            putString(LAST_PLAYED_ALBUM, song.album)
+            putString(LAST_PLAYED_URI, song.uri)
+            putString(LAST_PLAYED_ART, song.albumArtUri)
+            putLong(LAST_PLAYED_POSITION, clampedPos)
+            putLong(LAST_PLAYED_DURATION, durationMs.coerceAtLeast(0L))
+            putBoolean(KEY_IS_PLAYING, isPlaying)
+            putBoolean(KEY_SHUFFLE_ENABLED, shuffleEnabled)
+            putInt(KEY_REPEAT_MODE, repeatMode)
+            putLong("${LAST_PLAYED_POSITION}_${song.id}", clampedPos)
+            if (updatedHistory !== currentHistory) {
+                putString(LISTENING_HISTORY, updatedHistory.joinToString(","))
             }
-            .apply()
+        }
         if (updatedHistory !== currentHistory) {
             _listeningHistoryIds.value = updatedHistory
         }
@@ -70,18 +71,18 @@ internal class PlaybackPreferences(context: Context) {
         isPlaying: Boolean,
     ) {
         val clampedPos = positionMs.coerceAtLeast(0L)
-        preferences.edit()
-            .putLong(LAST_PLAYED_POSITION, clampedPos)
-            .putLong(LAST_PLAYED_DURATION, durationMs.coerceAtLeast(0L))
-            .putBoolean(KEY_IS_PLAYING, isPlaying)
-            .putLong("${LAST_PLAYED_POSITION}_$songId", clampedPos)
-            .apply()
+        preferences.edit {
+            putLong(LAST_PLAYED_POSITION, clampedPos)
+            putLong(LAST_PLAYED_DURATION, durationMs.coerceAtLeast(0L))
+            putBoolean(KEY_IS_PLAYING, isPlaying)
+            putLong("${LAST_PLAYED_POSITION}_$songId", clampedPos)
+        }
     }
 
     fun isPlaying(): Boolean = preferences.getBoolean(KEY_IS_PLAYING, false)
 
     fun setIsPlaying(isPlaying: Boolean) {
-        preferences.edit().putBoolean(KEY_IS_PLAYING, isPlaying).apply()
+        preferences.edit { putBoolean(KEY_IS_PLAYING, isPlaying) }
     }
 
     fun shuffleEnabled(): Boolean = preferences.getBoolean(KEY_SHUFFLE_ENABLED, false)
@@ -97,11 +98,11 @@ internal class PlaybackPreferences(context: Context) {
         return Song(
             id = preferences.getLong(LAST_PLAYED_ID, 0L),
             title = preferences.getString(LAST_PLAYED_TITLE, null).orEmpty()
-                .ifBlank { "Unknown title" },
+                .ifBlank { appContext.getString(R.string.metadata_unknown_title) },
             artist = preferences.getString(LAST_PLAYED_ARTIST, null).orEmpty()
-                .ifBlank { "Unknown artist" },
+                .ifBlank { appContext.getString(R.string.metadata_unknown_artist) },
             album = preferences.getString(LAST_PLAYED_ALBUM, null).orEmpty()
-                .ifBlank { "Unknown album" },
+                .ifBlank { appContext.getString(R.string.metadata_unknown_album) },
             durationMs = preferences.getLong(LAST_PLAYED_DURATION, 0L),
             uri = uri,
             albumArtUri = preferences.getString(LAST_PLAYED_ART, null),
@@ -118,13 +119,13 @@ internal class PlaybackPreferences(context: Context) {
         preferences.getBoolean(KEY_RESUME_PLAYBACK, false)
 
     fun setResumePlayback(enabled: Boolean) {
-        preferences.edit().putBoolean(KEY_RESUME_PLAYBACK, enabled).apply()
+        preferences.edit { putBoolean(KEY_RESUME_PLAYBACK, enabled) }
     }
 
     fun gaplessPlayback(): Boolean = _gaplessPlayback.value
 
     fun setGaplessPlayback(enabled: Boolean) {
-        preferences.edit().putBoolean(KEY_GAPLESS_PLAYBACK, enabled).apply()
+        preferences.edit { putBoolean(KEY_GAPLESS_PLAYBACK, enabled) }
         _gaplessPlayback.value = enabled
     }
 
@@ -132,23 +133,23 @@ internal class PlaybackPreferences(context: Context) {
 
     fun setCrossfadeSeconds(seconds: Int) {
         val clamped = seconds.coerceIn(0, MAX_CROSSFADE_SECONDS)
-        preferences.edit()
-            .putInt(KEY_CROSSFADE_SECONDS, clamped)
-            .apply()
+        preferences.edit {
+            putInt(KEY_CROSSFADE_SECONDS, clamped)
+        }
         _crossfadeSeconds.value = clamped
     }
 
     fun normalizeVolume(): Boolean = _normalizeVolume.value
 
     fun setNormalizeVolume(enabled: Boolean) {
-        preferences.edit().putBoolean(KEY_NORMALIZE_VOLUME, enabled).apply()
+        preferences.edit { putBoolean(KEY_NORMALIZE_VOLUME, enabled) }
         _normalizeVolume.value = enabled
     }
 
     fun keepScreenAwake(): Boolean = _keepScreenAwake.value
 
     fun setKeepScreenAwake(enabled: Boolean) {
-        preferences.edit().putBoolean(KEY_KEEP_SCREEN_AWAKE, enabled).apply()
+        preferences.edit { putBoolean(KEY_KEEP_SCREEN_AWAKE, enabled) }
         _keepScreenAwake.value = enabled
     }
 
@@ -156,24 +157,24 @@ internal class PlaybackPreferences(context: Context) {
 
     fun setPlaybackSpeed(speed: Float) {
         val clamped = speed.coerceIn(0.25f, 3.0f)
-        preferences.edit().putFloat(KEY_PLAYBACK_SPEED, clamped).apply()
+        preferences.edit { putFloat(KEY_PLAYBACK_SPEED, clamped) }
         _playbackSpeed.value = clamped
     }
 
     fun clearLastPlayed() {
-        preferences.edit()
-            .remove(LAST_PLAYED_ID)
-            .remove(LAST_PLAYED_TITLE)
-            .remove(LAST_PLAYED_ARTIST)
-            .remove(LAST_PLAYED_ALBUM)
-            .remove(LAST_PLAYED_URI)
-            .remove(LAST_PLAYED_ART)
-            .remove(LAST_PLAYED_POSITION)
-            .remove(LAST_PLAYED_DURATION)
-            .putBoolean(KEY_IS_PLAYING, false)
-            .remove(KEY_SHUFFLE_ENABLED)
-            .remove(KEY_REPEAT_MODE)
-            .apply()
+        preferences.edit {
+            remove(LAST_PLAYED_ID)
+            remove(LAST_PLAYED_TITLE)
+            remove(LAST_PLAYED_ARTIST)
+            remove(LAST_PLAYED_ALBUM)
+            remove(LAST_PLAYED_URI)
+            remove(LAST_PLAYED_ART)
+            remove(LAST_PLAYED_POSITION)
+            remove(LAST_PLAYED_DURATION)
+            putBoolean(KEY_IS_PLAYING, false)
+            remove(KEY_SHUFFLE_ENABLED)
+            remove(KEY_REPEAT_MODE)
+        }
     }
 
     private companion object {

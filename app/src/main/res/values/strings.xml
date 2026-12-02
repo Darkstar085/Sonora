@@ -2,6 +2,7 @@
 <resources>
     <!-- App & Navigation -->
     <string name="app_name">Sonora</string>
+    <string name="brand_name" translatable="false">Sonora</string>
     <string name="home_tagline">Your music, simply.</string>
     <string name="tab_overview">Overview</string>
     <string name="tab_songs">Songs</string>
@@ -9,6 +10,8 @@
     <string name="tab_artists">Artists</string>
     <string name="tab_favorites">Favorites</string>
     <string name="tab_playlists">Playlists</string>
+    <string name="action_back">Back</string>
+    <string name="action_refresh_library">Refresh library</string>
 
     <!-- Home, Library & Search -->
     <string name="your_library">Your library</string>
@@ -16,6 +19,8 @@
     <string name="play_all">Play all</string>
     <string name="recently_added">Recently added</string>
     <string name="continue_listening">Continue listening</string>
+    <string name="home_now_playing">Now playing</string>
+    <string name="home_paused">Paused</string>
     <string name="search_music">Search Music</string>
     <string name="action_search_music">Search music</string>
     <string name="action_close_search">Close search</string>
@@ -25,12 +30,44 @@
     <string name="home_load_title">Unable to load music</string>
     <string name="home_load_error">Unable to load your music library.</string>
     <string name="home_permission_error">Sonora does not have permission to read your music.</string>
-    <string name="song_count_one">1 song</string>
-    <string name="song_count_other">%1$d songs</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <string name="album_title">Album</string>
+    <string name="artist_title">Artist</string>
+    <string name="various_artists">Various Artists</string>
+    <string name="album_artwork">Album artwork</string>
+    <string name="artist_artwork">Artist artwork</string>
     <string name="album_empty">No songs in this album</string>
     <string name="artist_empty">No songs by this artist</string>
+    <string name="action_shuffle_songs">Shuffle songs</string>
+    <string name="favorites_empty_title">No favorites yet</string>
+    <string name="favorites_empty_message">Tap the heart on a song to save it here.</string>
+    <string name="sort_songs">Sort songs</string>
+    <string name="sort_by">Sort by</string>
+    <string name="sort_title_asc">Title (A → Z)</string>
+    <string name="sort_title_desc">Title (Z → A)</string>
+    <string name="sort_artist_asc">Artist (A → Z)</string>
+    <string name="sort_artist_desc">Artist (Z → A)</string>
+    <string name="sort_album_asc">Album (A → Z)</string>
+    <string name="sort_album_desc">Album (Z → A)</string>
+    <string name="sort_recently_added">Recently added</string>
+    <string name="sort_recently_played">Recently played</string>
+    <string name="action_selected">Selected</string>
 
     <!-- Permissions & Onboarding -->
+    <string name="welcome_title_1">Your music.\nYour way.</string>
+    <string name="welcome_description_1">A beautiful music player built for your local library.</string>
+    <string name="welcome_action_get_started">Get Started</string>
+    <string name="welcome_title_2">Your library,\nbeautifully organized</string>
+    <string name="welcome_description_2">Browse albums, artists, playlists and every song on your device.</string>
+    <string name="action_continue">Continue</string>
+    <string name="welcome_title_3">Let’s find your music</string>
+    <string name="welcome_description_3">Sonora needs access to your music library, photos, and videos to organize your media.</string>
+    <string name="welcome_action_allow_music_access">Allow Music Access</string>
+    <string name="welcome_privacy_title">Your music stays on your device.</string>
+    <string name="welcome_privacy_description">Sonora only accesses media stored on your device.</string>
     <string name="permission_title">Access your music</string>
     <string name="permission_explanation">Sonora needs access to your audio files to find and play the music stored on your device.</string>
     <string name="permission_required_title">Music access is required</string>
@@ -41,12 +78,16 @@
 
     <!-- Playlists -->
     <string name="your_playlists">Your playlists</string>
-    <string name="playlist_count_one">1 playlist</string>
-    <string name="playlist_count_other">%1$d playlists</string>
+    <plurals name="playlist_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <string name="playlist_title">Playlist</string>
+    <string name="playlist_not_found">Playlist not found</string>
+    <string name="playlists_empty_title">No playlists yet</string>
+    <string name="playlists_empty_message">Create a playlist to organize your music.</string>
     <string name="new_playlist">New playlist</string>
     <string name="playlist_name">Playlist name</string>
-    <string name="create_first_playlist">Create your first playlist</string>
-    <string name="build_collections">Build collections from your local music.</string>
     <string name="create_playlist_to_save">Create a playlist to save this song.</string>
     <string name="playlist_exists">A playlist with this name already exists.</string>
     <string name="action_create_playlist">Create playlist</string>
@@ -60,7 +101,19 @@
     <string name="added">Added</string>
     <string name="already_added">Already added</string>
 
-    <!-- Song Actions, Queue & Lyrics -->
+    <!-- Song Actions, Queue, Playback & Lyrics -->
+    <string name="playback_play">Play</string>
+    <string name="playback_pause">Pause</string>
+    <string name="playback_previous">Previous</string>
+    <string name="playback_next">Next</string>
+    <string name="playback_shuffle">Shuffle</string>
+    <string name="playback_repeat">Repeat</string>
+    <string name="playback_repeat_off">off</string>
+    <string name="playback_repeat_all">all</string>
+    <string name="playback_repeat_one">one</string>
+    <string name="playback_repeat_mode">Repeat %1$s</string>
+    <string name="now_playing_empty_title">Select a song from your library</string>
+    <string name="action_more">More</string>
     <string name="more_options">More options</string>
     <string name="play_next">Play next</string>
     <string name="add_to_queue">Add to queue</string>
@@ -69,10 +122,34 @@
     <string name="remove_from_favorites">Remove from favorites</string>
     <string name="open_album">Open album</string>
     <string name="open_artist">Open artist</string>
+    <string name="action_go_to_album">Go to album</string>
+    <string name="action_go_to_artist">Go to artist</string>
+    <string name="action_set_as_ringtone">Set as ringtone</string>
+    <string name="ringtone_permission_required">Allow Sonora to change system settings, then try again.</string>
+    <string name="ringtone_set_success">Ringtone set</string>
+    <string name="ringtone_set_failed">Unable to set ringtone</string>
+    <string name="sleep_timer_title">Sleep timer</string>
+    <string name="sleep_timer_active">Sleep timer (%1$s)</string>
+    <string name="sleep_timer_stops_in">Stops in %1$s</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_cancel">Cancel timer</string>
+    <string name="playback_speed_title">Playback speed</string>
+    <string name="playback_speed_active">Playback speed (%1$s)</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
+    <string name="equalizer_title">Equalizer</string>
     <string name="song_info">Song info</string>
+    <string name="action_show_song_info">Show song info</string>
     <string name="remove_from_library">Remove from library</string>
     <string name="remove_from_library_question">Remove from library?</string>
     <string name="remove_from_library_message">This will permanently remove the audio file from your device.</string>
+    <string name="remove_from_library_failed">Unable to remove this song</string>
+    <string name="queue_title">Queue</string>
+    <string name="queue_unavailable">The current queue is not available.</string>
+    <string name="action_remove_from_queue">Remove from queue</string>
+    <string name="audio_format_default" translatable="false">AUDIO</string>
+    <string name="audio_bitrate_kbps" translatable="false">%1$d kbps</string>
+    <string name="audio_sample_rate_khz" translatable="false">%1$s kHz</string>
+    <string name="placeholder_dash" translatable="false">—</string>
     <string name="lyrics_title">Lyrics</string>
     <string name="lyrics_unavailable">Lyrics unavailable</string>
     <string name="lyrics_retry">Try again</string>
@@ -93,12 +170,26 @@
     <string name="metadata_lyrics">Lyrics</string>
     <string name="metadata_copyright">Copyright</string>
     <string name="metadata_bpm">BPM</string>
+    <string name="metadata_folder">Folder</string>
     <string name="metadata_artwork">Artwork</string>
     <string name="metadata_add_artwork">Add artwork</string>
     <string name="metadata_change_artwork">Change artwork</string>
     <string name="metadata_remove_artwork">Remove artwork</string>
     <string name="metadata_save">Save changes</string>
     <string name="metadata_save_failed">Couldn\'t save metadata: %1$s</string>
+    <string name="metadata_unknown_title">Unknown title</string>
+    <string name="metadata_unknown_artist">Unknown artist</string>
+    <string name="metadata_unknown_album">Unknown album</string>
+    <string name="metadata_error_read_audio">Unable to read the audio file.</string>
+    <string name="metadata_error_read_artwork">Unable to read artwork.</string>
+    <string name="metadata_error_write_audio">Unable to write the audio file.</string>
+    <string name="metadata_error_decode_artwork">Unable to decode artwork image.</string>
+    <string name="metadata_error_encode_artwork">Unable to encode artwork image.</string>
+    <string name="metadata_error_audio_format">Unable to determine audio file format.</string>
+    <string name="metadata_error_image_format">Unable to determine image file format.</string>
+    <string name="metadata_error_no_write_access">Sonora does not have write access to this media file.</string>
+    <string name="metadata_error_unknown">Unknown error</string>
+    <string name="metadata_error_saving_prefix">%1$s while saving metadata.</string>
 
     <!-- Settings: Hub & Navigation -->
     <string name="action_settings">Settings</string>
@@ -123,6 +214,29 @@
     <string name="settings_palette_style">Palette style</string>
     <string name="settings_custom_color">Custom colour</string>
     <string name="settings_custom_color_detail">Pick a colour or adjust the hue</string>
+    <string name="settings_accent_solid">Solid color</string>
+    <string name="settings_accent_gradient">Gradient</string>
+    <string name="settings_choose_gradient">Choose a gradient</string>
+    <string name="settings_custom_gradient">Custom gradient</string>
+    <string name="settings_custom_gradient_detail">Choose both colors and preview</string>
+    <string name="settings_gradient_start_hue">Start hue</string>
+    <string name="settings_gradient_start_brightness">Start brightness</string>
+    <string name="settings_gradient_end_hue">End hue</string>
+    <string name="settings_gradient_end_brightness">End brightness</string>
+    <string name="settings_apply_gradient">Apply gradient</string>
+    <string name="gradient_preset_sunset">Sunset</string>
+    <string name="gradient_preset_ocean">Ocean</string>
+    <string name="gradient_preset_aurora">Aurora</string>
+    <string name="gradient_preset_purple_haze">Purple haze</string>
+    <string name="gradient_preset_peach">Peach</string>
+    <string name="gradient_preset_emerald">Emerald</string>
+    <string name="gradient_preset_cherry">Cherry</string>
+    <string name="gradient_preset_royal">Royal</string>
+    <string name="gradient_preset_amber">Amber</string>
+    <string name="gradient_preset_mint">Mint</string>
+    <string name="gradient_preset_rose">Rose</string>
+    <string name="gradient_preset_indigo">Indigo</string>
+    <string name="gradient_preset_custom">Custom</string>
 
     <!-- Settings: Playback & Folders -->
     <string name="settings_section_playback">PLAYBACK</string>
@@ -133,13 +247,21 @@
     <string name="settings_gapless_playback_overridden">Overridden while crossfade is active</string>
     <string name="settings_crossfade">Crossfade</string>
     <string name="settings_crossfade_off">Off</string>
-    <string name="settings_crossfade_value">%1$d seconds</string>
+    <plurals name="settings_crossfade_value">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
     <string name="settings_normalization">Normalization</string>
     <string name="settings_normalization_detail">ReplayGain volume normalization</string>
     <string name="settings_keep_screen_awake">Keep screen awake</string>
     <string name="settings_keep_screen_awake_detail">Keep screen turned on while music is playing</string>
     <string name="settings_excluded_folders">Excluded folders</string>
     <string name="settings_excluded_folders_detail">Manage folders excluded from music library</string>
+    <string name="folder_none_excluded">No excluded folders</string>
+    <plurals name="excluded_folder_count">
+        <item quantity="one">%1$d excluded folder</item>
+        <item quantity="other">%1$d excluded folders</item>
+    </plurals>
     <string name="folder_no_discovered">No music folders discovered yet</string>
     <string name="action_add_folder">Add folder&#8230;</string>
 
@@ -198,10 +320,39 @@
     <string name="update_file_missing">Downloaded update is no longer available.</string>
     <string name="update_permission_required">Allow Sonora to install updates, then try again.</string>
     <string name="update_install_failed">Could not open the update installer.</string>
+    <string name="update_ready_title">Update ready</string>
+    <string name="update_available_title">New Sonora update</string>
+    <string name="update_available_message">Sonora %1$s is available.</string>
+    <string name="update_brand_version">Sonora %1$s</string>
+    <string name="update_info_version">Version</string>
+    <string name="update_info_released">Released</string>
+    <string name="update_whats_new">What\'s new</string>
+    <string name="update_action_download">Download</string>
+    <string name="update_action_downloading">Downloading&#8230;</string>
+    <string name="update_action_install">Install</string>
+    <string name="update_downloading_title">Downloading update</string>
+    <string name="update_download_percent" translatable="false">%1$d%%</string>
+    <string name="update_download_bytes_ratio" translatable="false">%1$s / %2$s</string>
+    <string name="update_size_bytes" translatable="false">%1$d B</string>
+    <string name="update_size_kb_rounded" translatable="false">%1$.0f KB</string>
+    <string name="update_size_kb" translatable="false">%1$.1f KB</string>
+    <string name="update_size_mb" translatable="false">%1$.1f MB</string>
+    <string name="update_size_gb" translatable="false">%1$.1f GB</string>
+    <string name="update_notification_channel_name">App Updates</string>
+    <string name="update_notification_channel_description">Notifies about Sonora updates and downloads</string>
+    <string name="update_notification_available_title">New update available</string>
+    <string name="update_notification_available_message">Version %1$s is ready to download</string>
+    <string name="update_notification_download_progress" translatable="false">%1$s • %2$d%%</string>
+    <string name="update_notification_ready_title">Update downloaded</string>
+    <string name="update_notification_ready_message">Tap to install the new Sonora release</string>
+    <string name="update_notification_failed_title">Update download failed</string>
+    <string name="update_notification_failed_message">Please try downloading the update again.</string>
 
     <!-- Home Screen Widget -->
     <string name="widget_name_4x2">Sonora Music (4x2)</string>
     <string name="widget_description_4x2">Material 3 music player widget with playback controls and track details.</string>
+    <string name="widget_default_title">Sonora Music</string>
+    <string name="widget_default_subtitle">No song playing</string>
     <string name="widget_time_placeholder" translatable="false">0:00</string>
 
     <!-- Common Actions -->
@@ -209,6 +360,8 @@
     <string name="action_close">Close</string>
     <string name="action_create">Create</string>
     <string name="action_done">Done</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_later">Later</string>
     <string name="action_ok">OK</string>
     <string name="action_remove">Remove</string>
     <string name="action_try_again">Try again</string>

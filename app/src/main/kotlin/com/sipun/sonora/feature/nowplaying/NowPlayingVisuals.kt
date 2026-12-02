@@ -8,7 +8,7 @@ package com.sipun.sonora.feature.nowplaying
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -46,9 +46,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.airbnb.lottie.compose.LottieAnimation
+import com.sipun.sonora.R
 import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.accentGradientTint
 
@@ -83,8 +85,11 @@ internal fun FavoriteQuickAction(
                     } else {
                         Icon(
                             if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            "Add to Favorite",
-                            tint = Color.White, modifier = Modifier.accentGradientTint()
+                            stringResource(
+                                if (favorite) R.string.remove_from_favorites else R.string.add_to_favorites
+                            ),
+                            tint = Color.White,
+                            modifier = Modifier.accentGradientTint(),
                         )
                     }
                 }
@@ -223,7 +228,8 @@ internal data class AudioInfo(
 )
 
 internal fun loadAudioInfo(context: android.content.Context, uriString: String): AudioInfo? {
-    val uri = Uri.parse(uriString)
+    val uri = uriString.toUri()
+    val dash = context.getString(R.string.placeholder_dash)
     return runCatching {
         val retriever = MediaMetadataRetriever()
         val extractor = MediaExtractor()
@@ -253,16 +259,21 @@ internal fun loadAudioInfo(context: android.content.Context, uriString: String):
                 }
 
                 AudioInfo(
-                    bitrate = bitrate?.div(1000)?.takeIf { it > 0 }?.let { "$it kbps" } ?: "—",
-                    format = audioFormatLabel(mimeType),
+                    bitrate = bitrate?.div(1000)?.takeIf { it > 0 }?.let {
+                        context.getString(R.string.audio_bitrate_kbps, it)
+                    } ?: dash,
+                    format = audioFormatLabel(context, mimeType),
                     sampleRate = if (sampleRate > 0) {
                         val khz = sampleRate / 1000f
-                        if (khz % 1f == 0f) {
-                            "${khz.toInt()} kHz"
+                        val formattedKhz = if (khz % 1f == 0f) {
+                            khz.toInt().toString()
                         } else {
-                            "$khz kHz"
+                            khz.toString()
                         }
-                    } else "—",
+                        context.getString(R.string.audio_sample_rate_khz, formattedKhz)
+                    } else {
+                        dash
+                    },
                 )
             }
         } finally {
@@ -272,16 +283,18 @@ internal fun loadAudioInfo(context: android.content.Context, uriString: String):
     }.getOrNull()
 }
 
-internal fun audioFormatLabel(mimeType: String?): String = when (mimeType?.lowercase()) {
-    "audio/mpeg" -> "MP3"
-    "audio/mp4", "audio/x-m4a" -> "M4A"
-    "audio/flac" -> "FLAC"
-    "audio/ogg", "audio/vorbis" -> "OGG"
-    "audio/wav", "audio/x-wav" -> "WAV"
-    "audio/aac", "audio/aacp" -> "AAC"
-    "audio/opus" -> "OPUS"
-    else -> mimeType?.substringAfterLast('/')?.uppercase()?.takeIf { it.isNotBlank() } ?: "AUDIO"
-}
+internal fun audioFormatLabel(context: android.content.Context, mimeType: String?): String =
+    when (mimeType?.lowercase()) {
+        "audio/mpeg" -> "MP3"
+        "audio/mp4", "audio/x-m4a" -> "M4A"
+        "audio/flac" -> "FLAC"
+        "audio/ogg", "audio/vorbis" -> "OGG"
+        "audio/wav", "audio/x-wav" -> "WAV"
+        "audio/aac", "audio/aacp" -> "AAC"
+        "audio/opus" -> "OPUS"
+        else -> mimeType?.substringAfterLast('/')?.uppercase()?.takeIf { it.isNotBlank() }
+            ?: context.getString(R.string.audio_format_default)
+    }
 
 @Composable
 internal fun AudioInfoPill(info: AudioInfo, modifier: Modifier = Modifier) {

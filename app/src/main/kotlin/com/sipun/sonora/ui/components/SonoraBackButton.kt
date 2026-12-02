@@ -14,7 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.sipun.sonora.R
 import com.sipun.sonora.ui.theme.accentGradientTint
 
 @Composable
@@ -39,7 +41,7 @@ fun SonoraBackButton(
     ) {
         Icon(
             Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = "Back",
+            contentDescription = stringResource(R.string.action_back),
             tint = Color.White, modifier = Modifier.accentGradientTint()
         )
     }

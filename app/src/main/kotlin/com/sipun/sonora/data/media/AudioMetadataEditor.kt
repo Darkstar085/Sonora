@@ -15,6 +15,9 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.webkit.MimeTypeMap
+import androidx.annotation.StringRes
+import androidx.core.net.toUri
+import com.sipun.sonora.R
 import com.sipun.sonora.domain.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -52,7 +55,7 @@ object AudioMetadataEditor {
             return null
         }
         return Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA).apply {
-            data = Uri.parse("package:" + context.packageName)
+            data = "package:${context.packageName}".toUri()
         }
     }
 
@@ -84,7 +87,7 @@ object AudioMetadataEditor {
 
     suspend fun read(context: Context, song: Song): EditableSongMetadata =
         withContext(Dispatchers.IO) {
-            val audioUri = Uri.parse(song.uri)
+            val audioUri = song.uri.toUri()
             val temp = File.createTempFile(
                 "sonora-read-",
                 audioSuffix(context, audioUri),
@@ -92,7 +95,7 @@ object AudioMetadataEditor {
             )
             try {
                 context.contentResolver.openInputStream(audioUri).use { input ->
-                    requireNotNull(input) { "Unable to read the audio file." }
+                    requireNotNull(input) { context.getString(R.string.metadata_error_read_audio) }
                     temp.outputStream().use { output -> input.copyTo(output) }
                 }
                 val tag = AudioTagger.read(Path(temp.absolutePath)).tag
@@ -127,7 +130,7 @@ object AudioMetadataEditor {
         artworkChanged: Boolean,
     ) = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
-        val audioUri = Uri.parse(song.uri)
+        val audioUri = song.uri.toUri()
         val audioTemp = File.createTempFile(
             "sonora-edit-",
             audioSuffix(context, audioUri),
@@ -151,7 +154,7 @@ object AudioMetadataEditor {
 
         try {
             resolver.openInputStream(audioUri).use { input ->
-                requireNotNull(input) { "Unable to read the audio file." }
+                requireNotNull(input) { context.getString(R.string.metadata_error_read_audio) }
                 audioTemp.outputStream().use { output -> input.copyTo(output) }
             }
             audioTemp.copyTo(backupTemp, overwrite = true)
@@ -178,11 +181,11 @@ object AudioMetadataEditor {
                 tag.clearArtworks()
                 if (artworkUri != null && imageTemp != null) {
                     resolver.openInputStream(artworkUri).use { input ->
-                        requireNotNull(input) { "Unable to read artwork." }
+                        requireNotNull(input) { context.getString(R.string.metadata_error_read_artwork) }
                         imageTemp.outputStream().use { output -> input.copyTo(output) }
                     }
                     val normalizedArtwork = requireNotNull(normalizedImageTemp)
-                    normalizeArtworkToJpeg(imageTemp, normalizedArtwork)
+                    normalizeArtworkToJpeg(context, imageTemp, normalizedArtwork)
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeFile(normalizedArtwork.absolutePath, bounds)
                     tag.setArtwork(
@@ -202,16 +205,17 @@ object AudioMetadataEditor {
 
             try {
                 resolver.openOutputStream(audioUri, "wt").use { output ->
-                    requireNotNull(output) { "Unable to write the audio file." }
+                    requireNotNull(output) { context.getString(R.string.metadata_error_write_audio) }
                     audioTemp.inputStream().use { input -> input.copyTo(output) }
                 }
             } catch (e: SecurityException) {
                 throw MediaWriteAccessRequiredException()
             } catch (e: Throwable) {
-                runCatching {
+                try {
                     resolver.openOutputStream(audioUri, "wt")?.use { output ->
                         backupTemp.inputStream().use { input -> input.copyTo(output) }
                     }
+                } catch (_: Exception) {
                 }
                 throw e
             }
@@ -231,7 +235,11 @@ object AudioMetadataEditor {
                 ) > 0
             }.getOrDefault(false)
 
-            resolver.notifyChange(audioUri, null, ContentResolver.NOTIFY_UPDATE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                resolver.notifyChange(audioUri, null, ContentResolver.NOTIFY_UPDATE)
+            } else {
+                resolver.notifyChange(audioUri, null)
+            }
             com.sipun.sonora.player.ArtworkLoader.invalidate(audioUri)
             com.sipun.sonora.player.ArtworkLoader.invalidate(song.albumArtUri)
             com.sipun.sonora.data.lyrics.LyricsRepository(context).invalidate(song)
@@ -271,11 +279,11 @@ object AudioMetadataEditor {
         }
     }
 
-    private fun normalizeArtworkToJpeg(source: File, target: File) {
+    private fun normalizeArtworkToJpeg(context: Context, source: File, target: File) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(source.absolutePath, bounds)
         require(bounds.outWidth > 0 && bounds.outHeight > 0) {
-            "Unable to decode artwork image."
+            context.getString(R.string.metadata_error_decode_artwork)
         }
 
         val maxDimension = 2048
@@ -286,12 +294,12 @@ object AudioMetadataEditor {
 
         val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
         val bitmap = requireNotNull(BitmapFactory.decodeFile(source.absolutePath, options)) {
-            "Unable to decode artwork image."
+            context.getString(R.string.metadata_error_decode_artwork)
         }
         try {
             target.outputStream().use { output ->
                 require(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output)) {
-                    "Unable to encode artwork image."
+                    context.getString(R.string.metadata_error_encode_artwork)
                 }
             }
         } finally {
@@ -300,15 +308,15 @@ object AudioMetadataEditor {
     }
 
     private fun audioSuffix(context: Context, uri: Uri): String =
-        mediaSuffix(context, uri, "audio")
+        mediaSuffix(context, uri, R.string.metadata_error_audio_format)
 
     private fun imageSuffix(context: Context, uri: Uri): String =
-        mediaSuffix(context, uri, "image", fallback = ".jpg")
+        mediaSuffix(context, uri, R.string.metadata_error_image_format, fallback = ".jpg")
 
     private fun mediaSuffix(
         context: Context,
         uri: Uri,
-        mediaType: String,
+        @StringRes formatErrorRes: Int,
         fallback: String? = null,
     ): String {
         val displayName = runCatching {
@@ -342,7 +350,7 @@ object AudioMetadataEditor {
         if (mimeExtension != null) return ".$mimeExtension"
         if (fallback != null) return fallback
 
-        error("Unable to determine $mediaType file format.")
+        error(context.getString(formatErrorRes))
     }
 
     private fun writeField(tag: Tag, key: FieldKey, value: String) {

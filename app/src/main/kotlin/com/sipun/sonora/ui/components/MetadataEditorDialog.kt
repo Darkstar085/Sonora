@@ -2,6 +2,7 @@ package com.sipun.sonora.ui.components
 
 import android.app.Activity
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,7 +60,11 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
     var albumArtist by rememberSaveable(song.id) { mutableStateOf("") }
     var genre by rememberSaveable(song.id) { mutableStateOf(song.genre.orEmpty()) }
     var year by rememberSaveable(song.id) { mutableStateOf(song.year?.toString().orEmpty()) }
-    var track by rememberSaveable(song.id) { mutableStateOf(song.trackNumber?.toString().orEmpty()) }
+    var track by rememberSaveable(song.id) {
+        mutableStateOf(
+            song.trackNumber?.toString().orEmpty()
+        )
+    }
     var disc by rememberSaveable(song.id) { mutableStateOf("") }
     var composer by rememberSaveable(song.id) { mutableStateOf("") }
     var comment by rememberSaveable(song.id) { mutableStateOf("") }
@@ -73,6 +78,7 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
     var saving by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(!metadataLoaded) }
     var error by remember { mutableStateOf<String?>(null) }
+    var fallbackErrorClassName by remember { mutableStateOf<String?>(null) }
     var saveRequest by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(song.id) {
@@ -119,7 +125,7 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
     ) {
         val sender = AudioMetadataEditor.getWriteRequestIntentSender(
             context,
-            Uri.parse(song.uri),
+            song.uri.toUri(),
         )
         if (sender != null) {
             writeAccessLauncher.launch(IntentSenderRequest.Builder(sender).build())
@@ -127,6 +133,9 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
             saveRequest++
         }
     }
+
+    val noWriteAccessMessage = stringResource(R.string.metadata_error_no_write_access)
+    val unknownErrorMessage = stringResource(R.string.metadata_error_unknown)
 
     LaunchedEffect(saveRequest) {
         if (saveRequest == 0) return@LaunchedEffect
@@ -162,20 +171,25 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
                 if (it is com.sipun.sonora.data.media.MediaWriteAccessRequiredException) {
                     val sender = AudioMetadataEditor.getWriteRequestIntentSender(
                         context,
-                        Uri.parse(song.uri)
+                        song.uri.toUri()
                     )
                     if (sender != null) {
                         saving = true
                         writeAccessLauncher.launch(IntentSenderRequest.Builder(sender).build())
                     } else {
-                        error = "Sonora does not have write access to this media file."
+                        error = noWriteAccessMessage
+                        fallbackErrorClassName = null
                     }
                 } else {
                     val cause = it.cause
-                    error = it.message
-                        ?: cause?.message
-                                ?: (it::class.simpleName
-                            ?: "Unknown error") + " while saving metadata."
+                    val resolvedMessage = it.message ?: cause?.message
+                    if (resolvedMessage != null) {
+                        error = resolvedMessage
+                        fallbackErrorClassName = null
+                    } else {
+                        error = null
+                        fallbackErrorClassName = it::class.simpleName ?: unknownErrorMessage
+                    }
                 }
             }
         }
@@ -298,7 +312,7 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
                     } else {
                         val sender = AudioMetadataEditor.getWriteRequestIntentSender(
                             context,
-                            Uri.parse(song.uri),
+                            song.uri.toUri(),
                         )
                         if (sender != null) {
                             writeAccessLauncher.launch(
@@ -321,13 +335,24 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
         },
     )
 
-    error?.let { message ->
+    val errorMessage = error ?: fallbackErrorClassName?.let {
+        stringResource(R.string.metadata_error_saving_prefix, it)
+    }
+    errorMessage?.let { message ->
         AlertDialog(
-            onDismissRequest = { error = null },
+            onDismissRequest = {
+                error = null
+                fallbackErrorClassName = null
+            },
             title = { Text(stringResource(R.string.metadata_save_failed, message)) },
             text = { Text(message) },
             confirmButton = {
-                TextButton(onClick = { error = null }) {
+                TextButton(
+                    onClick = {
+                        error = null
+                        fallbackErrorClassName = null
+                    },
+                ) {
                     Text(stringResource(R.string.action_ok))
                 }
             },

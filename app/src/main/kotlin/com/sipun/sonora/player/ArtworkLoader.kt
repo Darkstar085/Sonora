@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.core.graphics.scale
 import kotlinx.io.files.Path
 import org.jaudiotagger.kt.AudioTagger
 import java.io.ByteArrayOutputStream
@@ -16,9 +17,10 @@ internal class ArtworkLoader(private val context: Context) {
         private const val MAX_ARTWORK_SIZE = 512
         private const val MAX_ARTWORK_BYTES = 2 * 1024 * 1024
         private const val MAX_MEMORY_CACHE_BYTES = 20 * 1024 * 1024
-        private val memoryCache = object : android.util.LruCache<String, ByteArray>(MAX_MEMORY_CACHE_BYTES) {
-            override fun sizeOf(key: String, value: ByteArray): Int = value.size
-        }
+        private val memoryCache =
+            object : android.util.LruCache<String, ByteArray>(MAX_MEMORY_CACHE_BYTES) {
+                override fun sizeOf(key: String, value: ByteArray): Int = value.size
+            }
 
         fun invalidate(uri: Uri?) {
             if (uri != null) memoryCache.remove(uri.toString())
@@ -118,11 +120,9 @@ internal class ArtworkLoader(private val context: Context) {
             val maxDimension = maxOf(bitmap.width, bitmap.height)
             val scaled = if (maxDimension > MAX_ARTWORK_SIZE) {
                 val scale = MAX_ARTWORK_SIZE.toFloat() / maxDimension
-                Bitmap.createScaledBitmap(
-                    bitmap,
+                bitmap.scale(
                     (bitmap.width * scale).toInt().coerceAtLeast(1),
                     (bitmap.height * scale).toInt().coerceAtLeast(1),
-                    true,
                 )
             } else {
                 bitmap

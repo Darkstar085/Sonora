@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,11 +70,12 @@ internal fun FolderManagementDialog(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
         uri?.let {
-            runCatching {
+            try {
                 context.contentResolver.takePersistableUriPermission(
                     it,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
+            } catch (_: Exception) {
             }
             val path = it.path ?: it.toString()
             val cleanPath = path.substringAfterLast("primary:", "").ifBlank { path }
@@ -105,7 +107,15 @@ internal fun FolderManagementDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (excludedFolders.isEmpty()) "No excluded folders" else "${excludedFolders.size} excluded folders",
+                        text = if (excludedFolders.isEmpty()) {
+                            stringResource(R.string.folder_none_excluded)
+                        } else {
+                            pluralStringResource(
+                                R.plurals.excluded_folder_count,
+                                excludedFolders.size,
+                                excludedFolders.size,
+                            )
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

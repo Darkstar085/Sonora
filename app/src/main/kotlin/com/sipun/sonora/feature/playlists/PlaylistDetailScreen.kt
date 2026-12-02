@@ -43,11 +43,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sipun.sonora.R
 import com.sipun.sonora.data.media.AndroidMusicRepository
 import com.sipun.sonora.data.preferences.SonoraPlaylist
 import com.sipun.sonora.data.preferences.SonoraPreferences
@@ -102,7 +105,7 @@ fun PlaylistDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(playlist?.name ?: "Playlist") },
+                title = { Text(playlist?.name ?: stringResource(R.string.playlist_title)) },
                 navigationIcon = {
                     SonoraBackButton(onClick = onBack)
                 },
@@ -115,7 +118,10 @@ fun PlaylistDetailScreen(
                     .fillMaxSize()
                     .padding(padding), contentAlignment = Alignment.Center
             ) {
-                Text("Playlist not found", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(R.string.playlist_not_found),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         } else {
             val listState = rememberLazyListState()
@@ -152,7 +158,10 @@ fun PlaylistDetailScreen(
                                 sortOption = sortOption,
                                 onOptionSelected = { option ->
                                     sortOptionKey = option.key
-                                    preferences.setSortOption(SongSortScope.PLAYLIST.key, option.key)
+                                    preferences.setSortOption(
+                                        SongSortScope.PLAYLIST.key,
+                                        option.key
+                                    )
                                 },
                                 badgeSize = badgeSize,
                             )
@@ -213,7 +222,10 @@ fun PlaylistDetailScreen(
                                     sortOption = sortOption,
                                     onOptionSelected = { option ->
                                         sortOptionKey = option.key
-                                        preferences.setSortOption(SongSortScope.PLAYLIST.key, option.key)
+                                        preferences.setSortOption(
+                                            SongSortScope.PLAYLIST.key,
+                                            option.key
+                                        )
                                     },
                                     badgeSize = badgeSize,
                                 )
@@ -284,7 +296,7 @@ private fun PlaylistHeaderContent(
             modifier = Modifier.padding(top = 14.dp),
         )
         Text(
-            songCount.toString() + if (songCount == 1) " song" else " songs",
+            pluralStringResource(R.plurals.song_count, songCount, songCount),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 3.dp),
         )

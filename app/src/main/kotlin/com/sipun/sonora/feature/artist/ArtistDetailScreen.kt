@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,7 +87,8 @@ fun ArtistDetailScreen(
         isLoading = true
         try {
             repository.invalidateCache()
-            songs = repository.songs().filter { it.artist.trim().equals(artistName.trim(), ignoreCase = true) }
+            songs = repository.songs()
+                .filter { it.artist.trim().equals(artistName.trim(), ignoreCase = true) }
         } finally {
             isLoading = false
         }
@@ -95,7 +97,7 @@ fun ArtistDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Artist") },
+                title = { Text(stringResource(R.string.artist_title)) },
                 navigationIcon = {
                     SonoraBackButton(onClick = onBack)
                 },
@@ -126,7 +128,7 @@ fun ArtistDetailScreen(
             val sortedSongs =
                 remember(songs, sortOption, history) { sortSongs(songs, sortOption, history) }
             val first = sortedSongs.first()
-            val trackCountText = if (songs.size == 1) "1 song" else "${songs.size} songs"
+            val trackCountText = pluralStringResource(R.plurals.song_count, songs.size, songs.size)
             val listState = rememberLazyListState()
 
             BoxWithConstraints(
@@ -179,7 +181,7 @@ fun ArtistDetailScreen(
                         ) {
                             item {
                                 Text(
-                                    "Songs",
+                                    stringResource(R.string.tab_songs),
                                     style = MaterialTheme.typography.titleLarge,
                                     modifier = Modifier.padding(bottom = 4.dp),
                                 )
@@ -230,14 +232,17 @@ fun ArtistDetailScreen(
                                     sortOption = sortOption,
                                     onOptionSelected = { option ->
                                         sortOptionKey = option.key
-                                        preferences.setSortOption(SongSortScope.ARTIST.key, option.key)
+                                        preferences.setSortOption(
+                                            SongSortScope.ARTIST.key,
+                                            option.key
+                                        )
                                     },
                                     maxArtSize = maxArtWidth,
                                 )
                             }
                             item {
                                 Text(
-                                    "Songs",
+                                    stringResource(R.string.tab_songs),
                                     style = MaterialTheme.typography.titleLarge,
                                     modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
                                 )
@@ -293,7 +298,7 @@ private fun ArtistHeaderContent(
             SongArtworkImage(
                 song = first,
                 modifier = Modifier.fillMaxSize(),
-                contentDescription = "Artist artwork",
+                contentDescription = stringResource(R.string.artist_artwork),
             )
         }
         Text(

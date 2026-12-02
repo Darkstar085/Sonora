@@ -1,6 +1,7 @@
 package com.sipun.sonora.data.preferences
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,9 +30,9 @@ internal class LibraryPreferences(context: Context) {
             favorites.remove(songId)
             false
         }
-        preferences.edit()
-            .putStringSet(FAVORITE_IDS, favorites.map(Long::toString).toSet())
-            .apply()
+        preferences.edit {
+            putStringSet(FAVORITE_IDS, favorites.map(Long::toString).toSet())
+        }
         _favoriteIds.value = favorites.toSet()
         return isFavorite
     }
@@ -84,7 +85,7 @@ internal class LibraryPreferences(context: Context) {
             ?: DEFAULT_SORT_OPTION
 
     fun setSortOption(scope: String, option: String) {
-        preferences.edit().putString("$SORT_OPTION_PREFIX$scope", option).apply()
+        preferences.edit { putString("$SORT_OPTION_PREFIX$scope", option) }
     }
 
     fun excludedFolders(): Set<String> = _excludedFolders.value
@@ -94,7 +95,7 @@ internal class LibraryPreferences(context: Context) {
             .map { it.trim() }
             .filter { it.isNotBlank() && it != "/" && it != "/storage/emulated/0" }
             .toSet()
-        preferences.edit().putStringSet(EXCLUDED_FOLDERS, cleaned).apply()
+        preferences.edit { putStringSet(EXCLUDED_FOLDERS, cleaned) }
         _excludedFolders.value = cleaned
     }
 
@@ -116,8 +117,8 @@ internal class LibraryPreferences(context: Context) {
 
     private fun savePlaylists(playlists: List<SonoraPlaylist>) {
         val sorted = playlists.sortedBy { it.name.lowercase() }
-        preferences.edit()
-            .putStringSet(
+        preferences.edit {
+            putStringSet(
                 PLAYLISTS,
                 sorted.map { playlist ->
                     JSONObject().apply {
@@ -127,7 +128,7 @@ internal class LibraryPreferences(context: Context) {
                     }.toString()
                 }.toSet(),
             )
-            .apply()
+        }
         _playlists.value = sorted
     }
 

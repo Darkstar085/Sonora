@@ -43,7 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.sipun.sonora.R
 import com.sipun.sonora.domain.Song
 import com.sipun.sonora.feature.sorting.SongSortOption
 import com.sipun.sonora.feature.sorting.SongSortScope
@@ -63,7 +65,7 @@ fun SongSortButton(
         IconButton(onClick = { expanded = true }) {
             Icon(
                 Icons.AutoMirrored.Filled.Sort,
-                contentDescription = "Sort songs",
+                contentDescription = stringResource(R.string.sort_songs),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.accentGradientTint()
             )
@@ -96,7 +98,7 @@ fun SongSortButton(
                                     ),
                                 text = {
                                     Text(
-                                        option.label,
+                                        stringResource(option.labelRes),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
@@ -112,7 +114,7 @@ fun SongSortButton(
                                     if (option == currentOption) {
                                         Icon(
                                             Icons.Default.Check,
-                                            contentDescription = "Selected",
+                                            contentDescription = stringResource(R.string.action_selected),
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier
                                                 .size(18.dp)
@@ -135,7 +137,9 @@ fun SongSortButton(
         } else if (expanded) {
             ModalBottomSheet(
                 onDismissRequest = { expanded = false },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                sheetState = @Suppress("DEPRECATION") rememberModalBottomSheetState(
+                    skipPartiallyExpanded = true
+                ),
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
@@ -176,7 +180,7 @@ fun SongSortButton(
                                 modifier = Modifier.accentGradientTint()
                             )
                             Text(
-                                option.label,
+                                stringResource(option.labelRes),
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(start = 14.dp),
@@ -186,7 +190,7 @@ fun SongSortButton(
                             if (selected) {
                                 Icon(
                                     Icons.Default.Check,
-                                    contentDescription = "Selected",
+                                    contentDescription = stringResource(R.string.action_selected),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier
                                         .size(20.dp)
@@ -218,7 +222,7 @@ private fun SortMenuHeading() {
                 .accentGradientTint(),
         )
         Text(
-            "Sort by",
+            stringResource(R.string.sort_by),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(start = 12.dp),
@@ -268,7 +272,7 @@ fun SongCollectionControls(
         IconButton(onClick = { playerController.playQueueShuffled(songs); onOpenNowPlaying() }) {
             Icon(
                 Icons.Default.Shuffle,
-                contentDescription = "Shuffle",
+                contentDescription = stringResource(R.string.playback_shuffle),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.accentGradientTint()
             )
@@ -282,7 +286,7 @@ fun SongCollectionControls(
         ) {
             Icon(
                 Icons.Default.PlayArrow,
-                contentDescription = "Play",
+                contentDescription = stringResource(R.string.playback_play),
                 modifier = Modifier.size(28.dp),
                 tint = Color.White,
             )

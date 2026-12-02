@@ -34,8 +34,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.sipun.sonora.R
 import com.sipun.sonora.ui.theme.SonoraRed
 
 @Composable
@@ -100,7 +102,7 @@ internal fun LibraryVisual() {
                 .height(176.dp)
                 .align(Alignment.CenterStart)
                 .padding(start = 10.dp),
-            title = "Artists",
+            title = stringResource(R.string.tab_artists),
             icon = Icons.Rounded.MusicNote,
         )
         LibraryCard(
@@ -108,7 +110,7 @@ internal fun LibraryVisual() {
                 .width(centerWidth)
                 .height(196.dp)
                 .align(Alignment.Center),
-            title = "Albums",
+            title = stringResource(R.string.tab_albums),
             icon = Icons.Rounded.Album,
             front = true,
         )
@@ -118,7 +120,7 @@ internal fun LibraryVisual() {
                 .height(166.dp)
                 .align(Alignment.CenterEnd)
                 .padding(end = 8.dp),
-            title = "Playlists",
+            title = stringResource(R.string.tab_playlists),
             icon = Icons.Rounded.LibraryMusic,
         )
     }

@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
+import androidx.core.net.toUri
 import com.sipun.sonora.domain.Song
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -89,7 +90,7 @@ internal class LyricsRepository(context: Context) {
     }
 
     private fun readSidecarLyrics(uriString: String): Lyrics? {
-        val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return null
+        val uri = runCatching { uriString.toUri() }.getOrNull() ?: return null
         val sidecarText = when (uri.scheme) {
             "file" -> {
                 val audioFile =
@@ -155,7 +156,7 @@ internal class LyricsRepository(context: Context) {
     }
 
     private fun readEmbeddedLyrics(uriString: String): Lyrics? {
-        val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return null
+        val uri = runCatching { uriString.toUri() }.getOrNull() ?: return null
         val temporaryFile = createTemporaryAudioFile(appContext.contentResolver, uri) ?: return null
         return try {
             runCatching {

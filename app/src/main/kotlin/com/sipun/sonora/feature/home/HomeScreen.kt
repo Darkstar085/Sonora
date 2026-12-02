@@ -28,7 +28,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Album
@@ -61,6 +60,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -203,7 +203,7 @@ fun HomeScreen(
                     ) {
                         Icon(
                             Icons.Default.Refresh,
-                            contentDescription = "Refresh library",
+                            contentDescription = stringResource(R.string.action_refresh_library),
                             modifier = Modifier.accentGradientTint(),
                         )
                     }
@@ -571,7 +571,9 @@ private fun HomeTabContent(
                     3 -> if (filtered.isEmpty() && query.isNotBlank()) EmptySearchState(query)
                     else ArtistList(filtered, onOpenArtist)
 
-                    4 -> if (filteredFavorites.isEmpty() && query.isNotBlank()) EmptySearchState(query)
+                    4 -> if (filteredFavorites.isEmpty() && query.isNotBlank()) EmptySearchState(
+                        query
+                    )
                     else FavoriteList(
                         filteredFavorites,
                         playerController,
@@ -581,7 +583,9 @@ private fun HomeTabContent(
                         onOpenArtist,
                     ) {}
 
-                    else -> if (filteredPlaylists.isEmpty() && query.isNotBlank()) EmptySearchState(query)
+                    else -> if (filteredPlaylists.isEmpty() && query.isNotBlank()) EmptySearchState(
+                        query
+                    )
                     else PlaylistList(
                         filteredPlaylists,
                         onOpenPlaylist,

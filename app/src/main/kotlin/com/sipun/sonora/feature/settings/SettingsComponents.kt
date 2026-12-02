@@ -2,6 +2,7 @@ package com.sipun.sonora.feature.settings
 
 import android.app.WallpaperManager
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -173,7 +175,11 @@ internal fun CrossfadeSelector(
                     if (seconds == 0) {
                         stringResource(R.string.settings_crossfade_off)
                     } else {
-                        stringResource(R.string.settings_crossfade_value, seconds)
+                        androidx.compose.ui.res.pluralStringResource(
+                            R.plurals.settings_crossfade_value,
+                            seconds,
+                            seconds,
+                        )
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
@@ -182,11 +188,16 @@ internal fun CrossfadeSelector(
             }
         }
 
+        val sliderState = remember(seconds) {
+            SliderState(
+                value = seconds.toFloat(),
+                steps = 11,
+                trackRange = 0f..12f,
+            )
+        }
         Slider(
-            value = seconds.toFloat(),
+            state = sliderState,
             onValueChange = { onSecondsChange(it.toInt()) },
-            valueRange = 0f..12f,
-            steps = 11,
             colors = SliderDefaults.colors(
                 inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
                 inactiveTickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f),
@@ -279,7 +290,7 @@ internal fun CustomColorSelector(
     val hsv = remember(color) {
         FloatArray(3).also { android.graphics.Color.colorToHSV(color.toArgb(), it) }
     }
-    var hue by remember(color) { mutableStateOf(hsv[0]) }
+    var hue by remember(color) { mutableFloatStateOf(hsv[0]) }
     var showCustomGradientEditor by remember { mutableStateOf(false) }
     val startHsv = remember(customGradientStart) {
         FloatArray(3).also { android.graphics.Color.colorToHSV(customGradientStart, it) }
@@ -359,11 +370,13 @@ internal fun CustomColorSelector(
                     ),
                 ) {
                     Text(
-                        text = if (option == com.sipun.sonora.data.preferences.AccentStyle.SOLID) {
-                            "Solid color"
-                        } else {
-                            "Gradient"
-                        },
+                        text = stringResource(
+                            if (option == com.sipun.sonora.data.preferences.AccentStyle.SOLID) {
+                                R.string.settings_accent_solid
+                            } else {
+                                R.string.settings_accent_gradient
+                            }
+                        ),
                         modifier = Modifier.padding(vertical = 11.dp),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         color = if (style == option) Color.White else MaterialTheme.colorScheme.onSurface,
@@ -375,7 +388,7 @@ internal fun CustomColorSelector(
 
         if (style == com.sipun.sonora.data.preferences.AccentStyle.GRADIENT) {
             Text(
-                "Choose a gradient",
+                stringResource(R.string.settings_choose_gradient),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
@@ -413,15 +426,14 @@ internal fun CustomColorSelector(
                                 if (selected) {
                                     Icon(
                                         Icons.Default.Check,
-                                        contentDescription = "Selected",
+                                        contentDescription = stringResource(R.string.action_selected),
                                         tint = Color.White,
                                         modifier = Modifier.size(22.dp),
                                     )
                                 }
                             }
                             Text(
-                                preset.name.lowercase().replace('_', ' ')
-                                    .replaceFirstChar { it.uppercase() },
+                                stringResource(accentGradientLabelRes(preset)),
                                 color = if (selected) MaterialTheme.colorScheme.onSurface
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall,
@@ -465,18 +477,18 @@ internal fun CustomColorSelector(
                     )
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "Custom gradient",
+                            stringResource(R.string.settings_custom_gradient),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            "Choose both colors and preview",
+                            stringResource(R.string.settings_custom_gradient_detail),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Text(
-                        "Edit",
+                        stringResource(R.string.action_edit),
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.labelLarge
                     )
@@ -487,7 +499,7 @@ internal fun CustomColorSelector(
                 val endColor = Color.hsv(customEndHue, 0.85f, customEndValue)
                 AlertDialog(
                     onDismissRequest = { showCustomGradientEditor = false },
-                    title = { Text("Custom gradient") },
+                    title = { Text(stringResource(R.string.settings_custom_gradient)) },
                     text = {
                         Column(
                             modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -507,41 +519,61 @@ internal fun CustomColorSelector(
                                         )
                                     ),
                             )
-                            Text("Start hue", style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                stringResource(R.string.settings_gradient_start_hue),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                            val startHueState = remember(customStartHue) {
+                                SliderState(value = customStartHue, trackRange = 0f..360f)
+                            }
                             Slider(
-                                value = customStartHue,
+                                state = startHueState,
                                 onValueChange = { customStartHue = it },
-                                valueRange = 0f..360f,
                                 colors = SliderDefaults.colors(
                                     thumbColor = startColor,
                                     activeTrackColor = startColor
                                 ),
                             )
-                            Text("Start brightness", style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                stringResource(R.string.settings_gradient_start_brightness),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                            val startValueState = remember(customStartValue) {
+                                SliderState(value = customStartValue, trackRange = 0.2f..1f)
+                            }
                             Slider(
-                                value = customStartValue,
+                                state = startValueState,
                                 onValueChange = { customStartValue = it },
-                                valueRange = 0.2f..1f,
                                 colors = SliderDefaults.colors(
                                     thumbColor = startColor,
                                     activeTrackColor = startColor
                                 ),
                             )
-                            Text("End hue", style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                stringResource(R.string.settings_gradient_end_hue),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                            val endHueState = remember(customEndHue) {
+                                SliderState(value = customEndHue, trackRange = 0f..360f)
+                            }
                             Slider(
-                                value = customEndHue,
+                                state = endHueState,
                                 onValueChange = { customEndHue = it },
-                                valueRange = 0f..360f,
                                 colors = SliderDefaults.colors(
                                     thumbColor = endColor,
                                     activeTrackColor = endColor
                                 ),
                             )
-                            Text("End brightness", style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                stringResource(R.string.settings_gradient_end_brightness),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                            val endValueState = remember(customEndValue) {
+                                SliderState(value = customEndValue, trackRange = 0.2f..1f)
+                            }
                             Slider(
-                                value = customEndValue,
+                                state = endValueState,
                                 onValueChange = { customEndValue = it },
-                                valueRange = 0.2f..1f,
                                 colors = SliderDefaults.colors(
                                     thumbColor = endColor,
                                     activeTrackColor = endColor
@@ -555,12 +587,12 @@ internal fun CustomColorSelector(
                             onGradientChange(com.sipun.sonora.data.preferences.AccentGradient.CUSTOM)
                             onStyleChange(com.sipun.sonora.data.preferences.AccentStyle.GRADIENT)
                             showCustomGradientEditor = false
-                        }) { Text("Apply gradient") }
+                        }) { Text(stringResource(R.string.settings_apply_gradient)) }
                     },
                     dismissButton = {
                         TextButton(onClick = {
                             showCustomGradientEditor = false
-                        }) { Text("Cancel") }
+                        }) { Text(stringResource(R.string.action_cancel)) }
                     },
                 )
             }
@@ -610,15 +642,20 @@ internal fun CustomColorSelector(
                         .clip(RoundedCornerShape(50))
                         .background(Brush.horizontalGradient(hueColors)),
                 )
+                val sliderState = remember(hue) {
+                    SliderState(
+                        value = hue,
+                        trackRange = 0f..360f,
+                    )
+                }
                 Slider(
-                    value = hue,
+                    state = sliderState,
                     onValueChange = {
                         hue = it
                         onColorChange(
                             android.graphics.Color.HSVToColor(floatArrayOf(it, 0.78f, 0.92f)),
                         )
                     },
-                    valueRange = 0f..360f,
                     colors = SliderDefaults.colors(
                         thumbColor = Color.White,
                         activeTrackColor = Color.Transparent,
@@ -909,4 +946,23 @@ internal fun SettingsGroupedCard(
             content = content,
         )
     }
+}
+
+@StringRes
+private fun accentGradientLabelRes(
+    gradient: com.sipun.sonora.data.preferences.AccentGradient,
+): Int = when (gradient) {
+    com.sipun.sonora.data.preferences.AccentGradient.SUNSET -> R.string.gradient_preset_sunset
+    com.sipun.sonora.data.preferences.AccentGradient.OCEAN -> R.string.gradient_preset_ocean
+    com.sipun.sonora.data.preferences.AccentGradient.AURORA -> R.string.gradient_preset_aurora
+    com.sipun.sonora.data.preferences.AccentGradient.PURPLE_HAZE -> R.string.gradient_preset_purple_haze
+    com.sipun.sonora.data.preferences.AccentGradient.PEACH -> R.string.gradient_preset_peach
+    com.sipun.sonora.data.preferences.AccentGradient.EMERALD -> R.string.gradient_preset_emerald
+    com.sipun.sonora.data.preferences.AccentGradient.CHERRY -> R.string.gradient_preset_cherry
+    com.sipun.sonora.data.preferences.AccentGradient.ROYAL -> R.string.gradient_preset_royal
+    com.sipun.sonora.data.preferences.AccentGradient.AMBER -> R.string.gradient_preset_amber
+    com.sipun.sonora.data.preferences.AccentGradient.MINT -> R.string.gradient_preset_mint
+    com.sipun.sonora.data.preferences.AccentGradient.ROSE -> R.string.gradient_preset_rose
+    com.sipun.sonora.data.preferences.AccentGradient.INDIGO -> R.string.gradient_preset_indigo
+    com.sipun.sonora.data.preferences.AccentGradient.CUSTOM -> R.string.gradient_preset_custom
 }

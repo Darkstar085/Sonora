@@ -1,6 +1,7 @@
 package com.sipun.sonora.core.update
 
 import android.content.Context
+import androidx.core.content.edit
 import java.io.File
 
 internal class PendingUpdateStore {
@@ -19,17 +20,17 @@ internal class PendingUpdateStore {
     }
 
     fun save(context: Context, update: AppUpdate) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY_TAG, update.tag)
-            .putString(KEY_VERSION, update.version)
-            .putString(KEY_NAME, update.name)
-            .putString(KEY_NOTES, update.notes)
-            .putString(KEY_URL, update.downloadUrl)
-            .putString(KEY_FILE, update.fileName)
-            .putLong(KEY_SIZE, update.size)
-            .putString(KEY_DIGEST, update.digest)
-            .putString(KEY_RELEASE_DATE, update.releaseDate)
-            .apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putString(KEY_TAG, update.tag)
+            putString(KEY_VERSION, update.version)
+            putString(KEY_NAME, update.name)
+            putString(KEY_NOTES, update.notes)
+            putString(KEY_URL, update.downloadUrl)
+            putString(KEY_FILE, update.fileName)
+            putLong(KEY_SIZE, update.size)
+            putString(KEY_DIGEST, update.digest)
+            putString(KEY_RELEASE_DATE, update.releaseDate)
+        }
     }
 
     fun get(context: Context): AppUpdate? {
@@ -61,17 +62,17 @@ internal class PendingUpdateStore {
         prefs.getString(KEY_FILE, null)?.let { fileName ->
             File(File(context.filesDir, "updates"), fileName).delete()
         }
-        prefs.edit()
-            .remove(KEY_TAG)
-            .remove(KEY_VERSION)
-            .remove(KEY_NAME)
-            .remove(KEY_NOTES)
-            .remove(KEY_URL)
-            .remove(KEY_FILE)
-            .remove(KEY_SIZE)
-            .remove(KEY_DIGEST)
-            .remove(KEY_RELEASE_DATE)
-            .apply()
+        prefs.edit {
+            remove(KEY_TAG)
+            remove(KEY_VERSION)
+            remove(KEY_NAME)
+            remove(KEY_NOTES)
+            remove(KEY_URL)
+            remove(KEY_FILE)
+            remove(KEY_SIZE)
+            remove(KEY_DIGEST)
+            remove(KEY_RELEASE_DATE)
+        }
     }
 
     fun wasNotified(context: Context, tag: String): Boolean =
@@ -79,9 +80,8 @@ internal class PendingUpdateStore {
             .getString(KEY_NOTIFIED, null) == tag
 
     fun markNotified(context: Context, tag: String) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_NOTIFIED, tag)
-            .apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putString(KEY_NOTIFIED, tag)
+        }
     }
 }

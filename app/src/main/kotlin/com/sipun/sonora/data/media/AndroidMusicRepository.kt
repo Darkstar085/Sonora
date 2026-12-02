@@ -4,7 +4,9 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
+import com.sipun.sonora.R
 import com.sipun.sonora.data.preferences.LibraryPreferences
 import com.sipun.sonora.domain.MusicRepository
 import com.sipun.sonora.domain.Song
@@ -112,23 +114,29 @@ class AndroidMusicRepository : MusicRepository {
         val resolvedContext = context ?: appContext
         val libraryPreferences = resolvedContext?.let { LibraryPreferences(it) }
         val excludedFolders = libraryPreferences?.excludedFolders() ?: emptySet()
+        val unknownTitle = resolvedContext?.getString(R.string.metadata_unknown_title).orEmpty()
+        val unknownArtist = resolvedContext?.getString(R.string.metadata_unknown_artist).orEmpty()
+        val unknownAlbum = resolvedContext?.getString(R.string.metadata_unknown_album).orEmpty()
 
-        val projection = arrayOf(
-            MediaStore.Audio.Media._ID,
-            MediaStore.Audio.Media.TITLE,
-            MediaStore.Audio.Media.ARTIST,
-            MediaStore.Audio.Media.ALBUM,
-            MediaStore.Audio.Media.GENRE,
-            MediaStore.Audio.Media.DURATION,
-            MediaStore.Audio.Media.ALBUM_ID,
-            MediaStore.Audio.Media.TRACK,
-            MediaStore.Audio.Media.YEAR,
-            MediaStore.Audio.Media.RELATIVE_PATH,
-            MediaStore.Audio.Media.DISPLAY_NAME,
-            MediaStore.Audio.Media.DATE_ADDED,
-            MediaStore.Audio.Media.DATE_MODIFIED,
-            MediaStore.Audio.Media.DATA,
-        )
+        val supportsGenreColumn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        val projection = buildList {
+            add(MediaStore.Audio.Media._ID)
+            add(MediaStore.Audio.Media.TITLE)
+            add(MediaStore.Audio.Media.ARTIST)
+            add(MediaStore.Audio.Media.ALBUM)
+            if (supportsGenreColumn) {
+                add(MediaStore.Audio.Media.GENRE)
+            }
+            add(MediaStore.Audio.Media.DURATION)
+            add(MediaStore.Audio.Media.ALBUM_ID)
+            add(MediaStore.Audio.Media.TRACK)
+            add(MediaStore.Audio.Media.YEAR)
+            add(MediaStore.Audio.Media.RELATIVE_PATH)
+            add(MediaStore.Audio.Media.DISPLAY_NAME)
+            add(MediaStore.Audio.Media.DATE_ADDED)
+            add(MediaStore.Audio.Media.DATE_MODIFIED)
+            add(MediaStore.Audio.Media.DATA)
+        }.toTypedArray()
         val selection = MediaStore.Audio.Media.IS_MUSIC + " != 0"
         val sortOrder = MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC"
 
@@ -143,7 +151,11 @@ class AndroidMusicRepository : MusicRepository {
             val title = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
             val artist = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
             val album = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
-            val genre = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.GENRE)
+            val genre = if (supportsGenreColumn) {
+                cursor.getColumnIndex(MediaStore.Audio.Media.GENRE)
+            } else {
+                -1
+            }
             val duration = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
             val albumId = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             val track = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
@@ -179,13 +191,17 @@ class AndroidMusicRepository : MusicRepository {
                     MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                     songId,
                 )
-                val displayNameValue = cursor.getString(displayName).cleanMetadata("Unknown title")
+                val displayNameValue = cursor.getString(displayName).cleanMetadata(unknownTitle)
                 val mediaStoreMetadata = MediaStoreMetadata(
-                    title = cursor.getString(title).cleanMetadata("Unknown title")
+                    title = cursor.getString(title).cleanMetadata(unknownTitle)
                         .ifBlank { displayNameValue },
-                    artist = cursor.getString(artist).cleanMetadata("Unknown artist"),
-                    album = cursor.getString(album).cleanAlbum(folderPath, "Unknown album"),
-                    genre = cursor.getString(genre).cleanMetadata("").takeIf { it.isNotBlank() },
+                    artist = cursor.getString(artist).cleanMetadata(unknownArtist),
+                    album = cursor.getString(album).cleanAlbum(folderPath, unknownAlbum),
+                    genre = if (genre >= 0) {
+                        cursor.getString(genre).cleanMetadata("").takeIf { it.isNotBlank() }
+                    } else {
+                        null
+                    },
                     trackNumber = cursor.getInt(track).takeIf { it > 0 },
                     year = cursor.getInt(year).takeIf { it > 0 },
                 )
@@ -241,7 +257,8 @@ private data class MediaStoreMetadata(
 
 private data class CachedWavKey(val songId: Long, val dateModified: Long)
 
-private val wavMetadataCache = java.util.concurrent.ConcurrentHashMap<CachedWavKey, MediaStoreMetadata>()
+private val wavMetadataCache =
+    java.util.concurrent.ConcurrentHashMap<CachedWavKey, MediaStoreMetadata>()
 
 private fun readWavMetadataCached(
     songId: Long,
@@ -266,7 +283,8 @@ private fun readWavMetadata(
     uri: Uri,
     fallback: MediaStoreMetadata,
 ): MediaStoreMetadata? {
-    val directFile = dataPath.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.isFile && it.canRead() }
+    val directFile =
+        dataPath.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.isFile && it.canRead() }
     if (directFile != null) {
         return runCatching {
             val tag = AudioTagger.read(Path(directFile.absolutePath)).tag

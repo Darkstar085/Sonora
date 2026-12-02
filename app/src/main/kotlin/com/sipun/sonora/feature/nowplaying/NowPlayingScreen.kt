@@ -6,8 +6,8 @@
 package com.sipun.sonora.feature.nowplaying
 
 import android.app.Activity
-import android.net.Uri
 import android.widget.Toast
+import androidx.core.net.toUri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -167,20 +167,27 @@ fun NowPlayingScreen(
         LottieCompositionSpec.RawRes(R.raw.fav),
     )
     val favoriteAnimation = rememberLottieAnimatable()
+    val placeholderDash = stringResource(R.string.placeholder_dash)
+    val defaultAudioFormat = stringResource(R.string.audio_format_default)
     var fileAudioInfo by remember {
-        mutableStateOf(AudioInfo(bitrate = "—", format = "AUDIO", sampleRate = "—"))
+        mutableStateOf(AudioInfo(bitrate = placeholderDash, format = defaultAudioFormat, sampleRate = placeholderDash))
     }
     val audioInfo = AudioInfo(
-        bitrate = state.audioBitrate.takeIf { it > 0 }?.div(1000)?.let { "$it kbps" }
-            ?: fileAudioInfo.bitrate,
-        format = fileAudioInfo.format.takeUnless { it == "AUDIO" }
-            ?: audioFormatLabel(state.audioMimeType),
+        bitrate = state.audioBitrate.takeIf { it > 0 }?.div(1000)?.let {
+            stringResource(R.string.audio_bitrate_kbps, it)
+        } ?: fileAudioInfo.bitrate,
+        format = fileAudioInfo.format.takeUnless { it == defaultAudioFormat }
+            ?: audioFormatLabel(context, state.audioMimeType),
         sampleRate = if (state.audioSampleRate > 0) {
             val khz = state.audioSampleRate / 1000f
-            (if (khz % 1f == 0f) "${khz.toInt()}" else khz.toString()) + " kHz"
+            stringResource(
+                R.string.audio_sample_rate_khz,
+                if (khz % 1f == 0f) khz.toInt().toString() else khz.toString(),
+            )
         } else fileAudioInfo.sampleRate,
     )
     val removedFromLibraryText = stringResource(R.string.remove_from_library)
+    val removeFromLibraryFailedText = stringResource(R.string.remove_from_library_failed)
     val deleteRequestLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
@@ -327,7 +334,7 @@ fun NowPlayingScreen(
                         if (song != null) {
                             showRemoveConfirmation = false
                             scope.launch {
-                                val uri = Uri.parse(song.uri)
+                                val uri = song.uri.toUri()
                                 val deleteRequest =
                                     AudioMetadataEditor.getDeleteRequestIntentSender(context, uri)
                                 if (deleteRequest != null) {
@@ -342,7 +349,7 @@ fun NowPlayingScreen(
                                     if (removed) {
                                         removedFromLibraryText
                                     } else {
-                                        "Unable to remove this song"
+                                        removeFromLibraryFailedText
                                     },
                                     Toast.LENGTH_SHORT,
                                 ).show()
@@ -405,7 +412,7 @@ fun NowPlayingScreen(
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.action_back),
                             modifier = Modifier
                                 .size(24.dp)
                                 .accentGradientTint(),
@@ -605,7 +612,7 @@ private fun NowPlayingTitleArtist(song: Song?) {
         ) {
             AnimatedContent(
                 targetState = song?.title?.replace(Regex("\\s*[-–—]\\s*"), " ")?.trim()
-                    ?: "Select a song from your library",
+                    ?: stringResource(R.string.now_playing_empty_title),
                 label = "song_title_transition",
             ) { title ->
                 Text(
@@ -626,7 +633,7 @@ private fun NowPlayingTitleArtist(song: Song?) {
             }
         }
         AnimatedContent(
-            targetState = song?.artist ?: "Sonora",
+            targetState = song?.artist ?: stringResource(R.string.brand_name),
             label = "song_artist_transition"
         ) { artist ->
             Text(
@@ -770,9 +777,16 @@ private fun NowPlayingControlsCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = playerController::cycleRepeat) {
+                    val repeatModeLabel = stringResource(
+                        when (state.repeatMode) {
+                            RepeatMode.OFF -> R.string.playback_repeat_off
+                            RepeatMode.ALL -> R.string.playback_repeat_all
+                            RepeatMode.ONE -> R.string.playback_repeat_one
+                        }
+                    )
                     Icon(
                         if (state.repeatMode == RepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                        "Repeat " + state.repeatMode.name.lowercase(),
+                        stringResource(R.string.playback_repeat_mode, repeatModeLabel),
                         modifier = Modifier
                             .graphicsLayer { rotationZ = repeatRotation }
                             .then(
@@ -788,7 +802,7 @@ private fun NowPlayingControlsCard(
                 ) {
                     Icon(
                         Icons.Default.SkipPrevious,
-                        "Previous",
+                        stringResource(R.string.playback_previous),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -834,7 +848,9 @@ private fun NowPlayingControlsCard(
                         ) { playing ->
                             Icon(
                                 if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                if (playing) "Pause" else "Play",
+                                stringResource(
+                                    if (playing) R.string.playback_pause else R.string.playback_play
+                                ),
                                 modifier = Modifier.size(if (compactMode) 28.dp else 32.dp),
                                 tint = Color.White,
                             )
@@ -844,14 +860,14 @@ private fun NowPlayingControlsCard(
                 IconButton(onClick = playerController::skipNext, enabled = state.hasNext) {
                     Icon(
                         Icons.Default.SkipNext,
-                        "Next",
+                        stringResource(R.string.playback_next),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
                 IconButton(onClick = playerController::toggleShuffle) {
                     Icon(
                         Icons.Default.Shuffle,
-                        "Shuffle",
+                        stringResource(R.string.playback_shuffle),
                         modifier = Modifier
                             .graphicsLayer {
                                 scaleX = shuffleScale
@@ -873,8 +889,8 @@ private fun NowPlayingControlsCard(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                QuickAction(Icons.Default.Description, "Lyrics", onClick = onOpenLyrics)
-                QuickAction(Icons.AutoMirrored.Filled.QueueMusic, "Queue", onClick = onShowQueue)
+                QuickAction(Icons.Default.Description, stringResource(R.string.lyrics_title), onClick = onOpenLyrics)
+                QuickAction(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.queue_title), onClick = onShowQueue)
                 FavoriteQuickAction(
                     favorite = favorite,
                     composition = favoriteComposition,
@@ -882,7 +898,7 @@ private fun NowPlayingControlsCard(
                     progress = favoriteProgress,
                     onClick = onToggleFavorite,
                 )
-                QuickAction(Icons.Default.MoreHoriz, "More", onClick = onShowMore)
+                QuickAction(Icons.Default.MoreHoriz, stringResource(R.string.action_more), onClick = onShowMore)
             }
         }
     }

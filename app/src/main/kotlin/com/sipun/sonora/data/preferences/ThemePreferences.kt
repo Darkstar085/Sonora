@@ -1,6 +1,7 @@
 package com.sipun.sonora.data.preferences
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,45 +72,45 @@ class ThemePreferences private constructor(context: Context) {
     val customGradientEnd: StateFlow<Int> = _customGradientEnd.asStateFlow()
 
     fun setTheme(theme: AppTheme) {
-        preferences.edit().putString(KEY_THEME, theme.name).apply()
+        preferences.edit { putString(KEY_THEME, theme.name) }
         _theme.value = theme
     }
 
     fun setPureBlack(enabled: Boolean) {
-        preferences.edit().putBoolean(KEY_PURE_BLACK, enabled).apply()
+        preferences.edit { putBoolean(KEY_PURE_BLACK, enabled) }
         _pureBlack.value = enabled
     }
 
     fun setDynamicColor(enabled: Boolean) {
-        preferences.edit().putBoolean(KEY_DYNAMIC_COLOR, enabled).apply()
+        preferences.edit { putBoolean(KEY_DYNAMIC_COLOR, enabled) }
         _dynamicColor.value = enabled
     }
 
     fun setDynamicPalette(palette: DynamicPalette) {
-        preferences.edit().putString(KEY_DYNAMIC_PALETTE, palette.name).apply()
+        preferences.edit { putString(KEY_DYNAMIC_PALETTE, palette.name) }
         _dynamicPalette.value = palette
     }
 
     fun setCustomColor(color: Int) {
-        preferences.edit().putInt(KEY_CUSTOM_COLOR, color).apply()
+        preferences.edit { putInt(KEY_CUSTOM_COLOR, color) }
         _customColor.value = color
     }
 
     fun setAccentStyle(style: AccentStyle) {
-        preferences.edit().putString(KEY_ACCENT_STYLE, style.name).apply()
+        preferences.edit { putString(KEY_ACCENT_STYLE, style.name) }
         _accentStyle.value = style
     }
 
     fun setAccentGradient(gradient: AccentGradient) {
-        preferences.edit().putString(KEY_ACCENT_GRADIENT, gradient.name).apply()
+        preferences.edit { putString(KEY_ACCENT_GRADIENT, gradient.name) }
         _accentGradient.value = gradient
     }
 
     fun setCustomGradientColors(start: Int, end: Int) {
-        preferences.edit()
-            .putInt(KEY_CUSTOM_GRADIENT_START, start)
-            .putInt(KEY_CUSTOM_GRADIENT_END, end)
-            .apply()
+        preferences.edit {
+            putInt(KEY_CUSTOM_GRADIENT_START, start)
+            putInt(KEY_CUSTOM_GRADIENT_END, end)
+        }
         _customGradientStart.value = start
         _customGradientEnd.value = end
     }

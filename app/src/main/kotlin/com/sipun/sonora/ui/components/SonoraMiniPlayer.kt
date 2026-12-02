@@ -32,8 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sipun.sonora.R
 import com.sipun.sonora.player.PlayerController
 import com.sipun.sonora.ui.theme.LocalAccentBrush
 
@@ -112,7 +114,7 @@ fun SonoraMiniPlayer(
                 ) {
                     Icon(
                         Icons.Default.SkipPrevious,
-                        "Previous",
+                        stringResource(R.string.playback_previous),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -128,7 +130,7 @@ fun SonoraMiniPlayer(
                     ) { playing ->
                         Icon(
                             if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            if (playing) "Pause" else "Play",
+                            stringResource(if (playing) R.string.playback_pause else R.string.playback_play),
                             modifier = Modifier.size(26.dp),
                             tint = Color.White,
                         )
@@ -138,7 +140,11 @@ fun SonoraMiniPlayer(
                     onClick = playerController::skipNext,
                     enabled = state.hasNext,
                 ) {
-                    Icon(Icons.Default.SkipNext, "Next", tint = MaterialTheme.colorScheme.onSurface)
+                    Icon(
+                        Icons.Default.SkipNext,
+                        stringResource(R.string.playback_next),
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
 

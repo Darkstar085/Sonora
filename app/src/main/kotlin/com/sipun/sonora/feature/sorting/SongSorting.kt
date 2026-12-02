@@ -1,5 +1,7 @@
 package com.sipun.sonora.feature.sorting
 
+import androidx.annotation.StringRes
+import com.sipun.sonora.R
 import com.sipun.sonora.domain.Song
 import java.text.Normalizer
 
@@ -10,15 +12,15 @@ enum class SongSortScope(val key: String) {
     PLAYLIST("playlist"),
 }
 
-enum class SongSortOption(val key: String, val label: String) {
-    TITLE_ASC("TITLE_ASC", "Title (A → Z)"),
-    TITLE_DESC("TITLE_DESC", "Title (Z → A)"),
-    ARTIST_ASC("ARTIST_ASC", "Artist (A → Z)"),
-    ARTIST_DESC("ARTIST_DESC", "Artist (Z → A)"),
-    ALBUM_ASC("ALBUM_ASC", "Album (A → Z)"),
-    ALBUM_DESC("ALBUM_DESC", "Album (Z → A)"),
-    RECENTLY_ADDED("RECENTLY_ADDED", "Recently added"),
-    RECENTLY_PLAYED("RECENTLY_PLAYED", "Recently played");
+enum class SongSortOption(val key: String, @param:StringRes val labelRes: Int) {
+    TITLE_ASC("TITLE_ASC", R.string.sort_title_asc),
+    TITLE_DESC("TITLE_DESC", R.string.sort_title_desc),
+    ARTIST_ASC("ARTIST_ASC", R.string.sort_artist_asc),
+    ARTIST_DESC("ARTIST_DESC", R.string.sort_artist_desc),
+    ALBUM_ASC("ALBUM_ASC", R.string.sort_album_asc),
+    ALBUM_DESC("ALBUM_DESC", R.string.sort_album_desc),
+    RECENTLY_ADDED("RECENTLY_ADDED", R.string.sort_recently_added),
+    RECENTLY_PLAYED("RECENTLY_PLAYED", R.string.sort_recently_played);
 
     companion object {
         fun fromKey(key: String): SongSortOption =

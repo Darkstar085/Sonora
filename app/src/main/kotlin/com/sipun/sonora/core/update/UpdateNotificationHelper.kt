@@ -17,7 +17,6 @@ import java.io.File
 
 object UpdateNotificationHelper {
     private const val CHANNEL_ID = "app_updates"
-    private const val CHANNEL_NAME = "App Updates"
     private const val AVAILABLE_ID = 2001
     private const val DOWNLOAD_ID = 2002
     private const val READY_ID = 2003
@@ -27,10 +26,10 @@ object UpdateNotificationHelper {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                CHANNEL_NAME,
+                context.getString(R.string.update_notification_channel_name),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Notifies about Sonora updates and downloads"
+                description = context.getString(R.string.update_notification_channel_description)
                 setShowBadge(true)
             }
         )
@@ -51,11 +50,16 @@ object UpdateNotificationHelper {
         )
         NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.sonora_launcher_monochrome)
-            .setContentTitle("New update available")
-            .setContentText("Version " + update.version + " is ready to download")
+            .setContentTitle(context.getString(R.string.update_notification_available_title))
+            .setContentText(
+                context.getString(
+                    R.string.update_notification_available_message,
+                    update.version
+                )
+            )
             .addAction(
                 R.drawable.sonora_launcher_monochrome,
-                "What's new",
+                context.getString(R.string.update_whats_new),
                 pendingIntent
             )
             .setContentIntent(pendingIntent)
@@ -78,14 +82,26 @@ object UpdateNotificationHelper {
     ) {
         if (!canNotify(context)) return
         createChannel(context)
+        val subText = if (totalBytes > 0) {
+            context.getString(
+                R.string.update_download_bytes_ratio,
+                formatBytes(context, downloadedBytes),
+                formatBytes(context, totalBytes)
+            )
+        } else {
+            formatBytes(context, downloadedBytes)
+        }
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.sonora_launcher_monochrome)
-            .setContentTitle("Downloading update")
-            .setContentText(fileName + " • " + percent + "%")
-            .setSubText(
-                formatBytes(downloadedBytes) +
-                        if (totalBytes > 0) " / " + formatBytes(totalBytes) else ""
+            .setContentTitle(context.getString(R.string.update_downloading_title))
+            .setContentText(
+                context.getString(
+                    R.string.update_notification_download_progress,
+                    fileName,
+                    percent
+                )
             )
+            .setSubText(subText)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
@@ -123,8 +139,8 @@ object UpdateNotificationHelper {
         )
         NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.sonora_launcher_monochrome)
-            .setContentTitle("Update downloaded")
-            .setContentText("Tap to install the new Sonora release")
+            .setContentTitle(context.getString(R.string.update_notification_ready_title))
+            .setContentText(context.getString(R.string.update_notification_ready_message))
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
@@ -142,8 +158,8 @@ object UpdateNotificationHelper {
         context.getSystemService(NotificationManager::class.java).cancel(DOWNLOAD_ID)
         NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.sonora_launcher_monochrome)
-            .setContentTitle("Update download failed")
-            .setContentText("Please try downloading the update again.")
+            .setContentTitle(context.getString(R.string.update_notification_failed_title))
+            .setContentText(context.getString(R.string.update_notification_failed_message))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_ERROR)
             .build()
@@ -160,15 +176,19 @@ object UpdateNotificationHelper {
                     Manifest.permission.POST_NOTIFICATIONS
                 ) == PackageManager.PERMISSION_GRANTED
 
-    private fun formatBytes(value: Long): String {
-        if (value < 1024L) return value.toString() + " B"
-        val units = arrayOf("KB", "MB", "GB")
-        var size = value.toDouble()
+    private fun formatBytes(context: Context, value: Long): String {
+        if (value < 1024L) return context.getString(R.string.update_size_bytes, value)
+        val unitResIds = intArrayOf(
+            R.string.update_size_kb,
+            R.string.update_size_mb,
+            R.string.update_size_gb
+        )
+        var size = value / 1024.0
         var unit = 0
-        while (size >= 1024.0 && unit < units.lastIndex) {
+        while (size >= 1024.0 && unit < unitResIds.lastIndex) {
             size /= 1024.0
             unit++
         }
-        return "%.1f %s".format(size, units[unit])
+        return context.getString(unitResIds[unit], size)
     }
 }

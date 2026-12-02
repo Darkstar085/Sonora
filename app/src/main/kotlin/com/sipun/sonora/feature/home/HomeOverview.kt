@@ -201,7 +201,7 @@ internal fun Overview(
                                         ) {
                                             Icon(
                                                 Icons.Default.PlayArrow,
-                                                contentDescription = "Play",
+                                                contentDescription = stringResource(R.string.playback_play),
                                                 modifier = Modifier.size(24.dp),
                                                 tint = Color.White,
                                             )
@@ -269,7 +269,11 @@ internal fun Overview(
                                                 playerState = playerState,
                                                 preferences = preferences,
                                                 onPlay = { resumePos ->
-                                                    player.playQueue(songs, songs.indexOf(song), resumePos)
+                                                    player.playQueue(
+                                                        songs,
+                                                        songs.indexOf(song),
+                                                        resumePos
+                                                    )
                                                     open()
                                                 },
                                             )
@@ -553,7 +557,7 @@ private fun ContinueListeningItemRow(
             ) {
                 Icon(
                     Icons.Default.PlayArrow,
-                    contentDescription = "Play",
+                    contentDescription = stringResource(R.string.playback_play),
                     modifier = Modifier.size(26.dp),
                     tint = Color.White,
                 )

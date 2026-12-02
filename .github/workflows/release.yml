@@ -2,11 +2,6 @@ name: Sonora Release
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: Release version (must match app versionName)
-        required: true
-        type: string
 
 permissions:
   contents: write
@@ -43,7 +38,7 @@ jobs:
           chmod 600 "$RUNNER_TEMP/sonora-release.jks"
 
       - name: Validate release version
-        run: python3 .github/scripts/release.py validate "${{ inputs.version }}"
+        run: python3 .github/scripts/release.py validate
 
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest

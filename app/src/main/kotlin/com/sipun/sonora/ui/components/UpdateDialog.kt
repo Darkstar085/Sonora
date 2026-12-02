@@ -32,9 +32,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sipun.sonora.R
 import com.sipun.sonora.core.update.AppUpdate
 import com.sipun.sonora.core.update.DownloadProgress
 import com.sipun.sonora.ui.theme.accentGradientTint
@@ -54,13 +56,15 @@ fun UpdateDialog(
         icon = {
             Image(
                 bitmap = appIcon,
-                contentDescription = "Sonora",
+                contentDescription = stringResource(R.string.brand_name),
                 modifier = Modifier.size(62.dp),
             )
         },
         title = {
             Text(
-                if (isDownloaded) "Update ready" else "New Sonora update",
+                stringResource(
+                    if (isDownloaded) R.string.update_ready_title else R.string.update_available_title
+                ),
                 fontWeight = FontWeight.Bold,
                 fontSize = 22.sp,
             )
@@ -71,7 +75,7 @@ fun UpdateDialog(
                 verticalArrangement = Arrangement.spacedBy(13.dp),
             ) {
                 Text(
-                    "Sonora " + update.version + " is available.",
+                    stringResource(R.string.update_available_message, update.version),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp,
                 )
@@ -90,16 +94,32 @@ fun UpdateDialog(
                         Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        UpdateInfoRow(Icons.Default.NewReleases, "Version", update.version)
-                        UpdateInfoRow(Icons.Default.Inventory2, "Download", formatSize(update.size))
+                        UpdateInfoRow(
+                            Icons.Default.NewReleases,
+                            stringResource(R.string.update_info_version),
+                            update.version
+                        )
+                        UpdateInfoRow(
+                            Icons.Default.Inventory2,
+                            stringResource(R.string.update_action_download),
+                            formatSize(update.size)
+                        )
                         update.releaseDate?.let {
-                            UpdateInfoRow(Icons.Default.NewReleases, "Released", it)
+                            UpdateInfoRow(
+                                Icons.Default.NewReleases,
+                                stringResource(R.string.update_info_released),
+                                it
+                            )
                         }
                     }
                 }
                 if (update.notes.isNotBlank()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("What's new", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(
+                            stringResource(R.string.update_whats_new),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
                         Column(
                             Modifier
                                 .fillMaxWidth()
@@ -140,7 +160,7 @@ fun UpdateDialog(
                         .height(44.dp),
                     shape = RoundedCornerShape(14.dp),
                 ) {
-                    Text("Later")
+                    Text(stringResource(R.string.action_later))
                 }
                 Button(
                     onClick = if (isDownloaded) onInstall else onDownload,
@@ -161,11 +181,13 @@ fun UpdateDialog(
                     )
                     Spacer(Modifier.size(6.dp))
                     Text(
-                        when {
-                            isDownloaded -> "Install"
-                            isDownloading -> "Downloading…"
-                            else -> "Download"
-                        },
+                        stringResource(
+                            when {
+                                isDownloaded -> R.string.update_action_install
+                                isDownloading -> R.string.update_action_downloading
+                                else -> R.string.update_action_download
+                            }
+                        ),
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -189,12 +211,16 @@ fun DownloadProgressDialog(
         icon = {
             Image(
                 bitmap = appIcon,
-                contentDescription = "Sonora",
+                contentDescription = stringResource(R.string.brand_name),
                 modifier = Modifier.size(62.dp),
             )
         },
         title = {
-            Text("Downloading update", fontWeight = FontWeight.Bold, fontSize = 22.sp)
+            Text(
+                stringResource(R.string.update_downloading_title),
+                fontWeight = FontWeight.Bold,
+                fontSize = 22.sp
+            )
         },
         text = {
             Column(
@@ -204,7 +230,7 @@ fun DownloadProgressDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    "Sonora " + update.version,
+                    stringResource(R.string.update_brand_version, update.version),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp,
                 )
@@ -221,13 +247,16 @@ fun DownloadProgressDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        formatSize(progress.downloadedBytes) + " / " +
-                                formatSize(if (progress.totalBytes > 0L) progress.totalBytes else update.size),
+                        stringResource(
+                            R.string.update_download_bytes_ratio,
+                            formatSize(progress.downloadedBytes),
+                            formatSize(if (progress.totalBytes > 0L) progress.totalBytes else update.size),
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.sp,
                     )
                     Text(
-                        progress.percent.toString() + "%",
+                        stringResource(R.string.update_download_percent, progress.percent),
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp,
                     )
@@ -242,7 +271,7 @@ fun DownloadProgressDialog(
                     .height(44.dp),
                 shape = RoundedCornerShape(14.dp),
             ) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         },
         shape = RoundedCornerShape(28.dp),
@@ -280,8 +309,9 @@ private fun UpdateInfoRow(
     }
 }
 
+@Composable
 private fun formatSize(bytes: Long): String = when {
-    bytes <= 0L -> "—"
-    bytes < 1024L * 1024L -> "%.0f KB".format(bytes / 1024f)
-    else -> "%.1f MB".format(bytes / (1024f * 1024f))
+    bytes <= 0L -> stringResource(R.string.placeholder_dash)
+    bytes < 1024L * 1024L -> stringResource(R.string.update_size_kb_rounded, bytes / 1024f)
+    else -> stringResource(R.string.update_size_mb, bytes / (1024f * 1024f))
 }

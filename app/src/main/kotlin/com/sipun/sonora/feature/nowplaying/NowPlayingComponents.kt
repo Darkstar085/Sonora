@@ -8,11 +8,11 @@ package com.sipun.sonora.feature.nowplaying
 import android.content.ContentValues
 import android.content.Intent
 import android.media.RingtoneManager
-import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.Settings
 import android.widget.Toast
+import androidx.core.net.toUri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -142,38 +142,49 @@ internal fun MoreOptionsSheet(
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Text(
-                "More options",
+                stringResource(R.string.more_options),
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
             )
-            MoreOption(Icons.Default.Album, "Go to album", onClick = onAlbum)
-            MoreOption(Icons.Default.Person, "Go to artist", onClick = onArtist)
-            MoreOption(Icons.AutoMirrored.Filled.PlaylistAdd, "Add to playlist", onClick = onPlaylist)
-            MoreOption(Icons.Default.Notifications, "Set as ringtone", onClick = onRingtone)
+            MoreOption(Icons.Default.Album, stringResource(R.string.action_go_to_album), onClick = onAlbum)
+            MoreOption(Icons.Default.Person, stringResource(R.string.action_go_to_artist), onClick = onArtist)
+            MoreOption(
+                Icons.AutoMirrored.Filled.PlaylistAdd,
+                stringResource(R.string.add_to_playlist),
+                onClick = onPlaylist
+            )
+            MoreOption(
+                Icons.Default.Notifications,
+                stringResource(R.string.action_set_as_ringtone),
+                onClick = onRingtone,
+            )
             MoreOption(
                 Icons.Default.Timer,
                 if (sleepTimerRemainingMs != null) {
-                    "Sleep timer (${formatPlaybackTime(sleepTimerRemainingMs)})"
+                    stringResource(
+                        R.string.sleep_timer_active,
+                        formatPlaybackTime(sleepTimerRemainingMs),
+                    )
                 } else {
-                    "Sleep timer"
+                    stringResource(R.string.sleep_timer_title)
                 },
                 onClick = onSleepTimer,
             )
             MoreOption(
                 Icons.Default.Speed,
                 if (playbackSpeed != 1f) {
-                    "Playback speed (${speedLabel(playbackSpeed)})"
+                    stringResource(R.string.playback_speed_active, speedLabel(playbackSpeed))
                 } else {
-                    "Playback speed"
+                    stringResource(R.string.playback_speed_title)
                 },
                 onClick = onSpeed,
             )
-            MoreOption(Icons.Default.Equalizer, "Equalizer", onClick = onEqualizer)
-            MoreOption(Icons.Default.Edit, "Edit metadata", onClick = onEditMetadata)
-            MoreOption(Icons.Default.Info, "Show song info", onClick = onInfo)
+            MoreOption(Icons.Default.Equalizer, stringResource(R.string.equalizer_title), onClick = onEqualizer)
+            MoreOption(Icons.Default.Edit, stringResource(R.string.edit_metadata), onClick = onEditMetadata)
+            MoreOption(Icons.Default.Info, stringResource(R.string.action_show_song_info), onClick = onInfo)
             MoreOption(
                 Icons.Default.DeleteOutline,
-                "Remove from library",
+                stringResource(R.string.remove_from_library),
                 onClick = onRemove,
                 destructive = true
             )
@@ -190,12 +201,6 @@ private fun MoreOption(
     destructive: Boolean = false,
 ) {
     ListItem(
-        headlineContent = {
-            Text(
-                label,
-                color = if (destructive) MaterialTheme.colorScheme.primary else LocalContentColor.current
-            )
-        },
         leadingContent = {
             Icon(
                 icon,
@@ -208,7 +213,12 @@ private fun MoreOption(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+    ) {
+        Text(
+            label,
+            color = if (destructive) MaterialTheme.colorScheme.primary else LocalContentColor.current
+        )
+    }
 }
 
 @Composable
@@ -235,7 +245,7 @@ internal fun QueueDialog(
         ) {
             Column(Modifier.fillMaxWidth()) {
                 Text(
-                    "Queue",
+                    stringResource(R.string.queue_title),
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                     textAlign = TextAlign.Center,
                     modifier = Modifier
@@ -245,7 +255,7 @@ internal fun QueueDialog(
 
                 if (queue.isEmpty()) {
                     Text(
-                        "The current queue is not available.",
+                        stringResource(R.string.queue_unavailable),
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -264,7 +274,9 @@ internal fun QueueDialog(
                             .heightIn(max = 480.dp)
                             .padding(horizontal = 12.dp),
                     ) {
-                        itemsIndexed(queue, key = { index, song -> "${song.id}_$index" }) { index, song ->
+                        itemsIndexed(
+                            queue,
+                            key = { index, song -> "${song.id}_$index" }) { index, song ->
                             val isCurrent = index == currentIndex
                             Box(
                                 modifier = Modifier
@@ -333,7 +345,7 @@ internal fun QueueDialog(
                                     ) {
                                         Icon(
                                             Icons.Default.Close,
-                                            contentDescription = "Remove from queue",
+                                            contentDescription = stringResource(R.string.action_remove_from_queue),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp),
                                         )
@@ -361,7 +373,7 @@ internal fun QueueDialog(
                         }
                     }
                     TextButton(onClick = onDismiss) {
-                        Text("Close")
+                        Text(stringResource(R.string.action_close))
                     }
                 }
             }
@@ -390,15 +402,15 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
                     .verticalScroll(rememberScrollState())
                     .padding(24.dp)
             ) {
-                DialogTitle("Song info")
+                DialogTitle(stringResource(R.string.song_info))
                 Spacer(Modifier.height(20.dp))
-                SongInfoItem("Title", song.title)
-                SongInfoItem("Artist", song.artist)
-                SongInfoItem("Album", song.album)
-                song.genre?.let { SongInfoItem("Genre", it) }
-                song.year?.let { SongInfoItem("Year", it.toString()) }
-                song.trackNumber?.let { SongInfoItem("Track", it.toString()) }
-                song.folder?.let { SongInfoItem("Folder", it) }
+                SongInfoItem(stringResource(R.string.metadata_title), song.title)
+                SongInfoItem(stringResource(R.string.metadata_artist), song.artist)
+                SongInfoItem(stringResource(R.string.metadata_album), song.album)
+                song.genre?.let { SongInfoItem(stringResource(R.string.metadata_genre), it) }
+                song.year?.let { SongInfoItem(stringResource(R.string.metadata_year), it.toString()) }
+                song.trackNumber?.let { SongInfoItem(stringResource(R.string.metadata_track), it.toString()) }
+                song.folder?.let { SongInfoItem(stringResource(R.string.metadata_folder), it) }
                 DialogCloseButton(onDismiss)
             }
         }
@@ -454,7 +466,7 @@ private fun DialogCloseButton(onDismiss: () -> Unit) {
             .padding(top = 12.dp),
         horizontalArrangement = Arrangement.End,
     ) {
-        TextButton(onClick = onDismiss) { Text("Close") }
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
     }
 }
 
@@ -485,7 +497,7 @@ internal fun PlaybackSpeedDialog(
                     .verticalScroll(rememberScrollState())
                     .padding(24.dp)
             ) {
-                DialogTitle("Playback speed")
+                DialogTitle(stringResource(R.string.playback_speed_title))
                 Spacer(Modifier.height(20.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     speeds.chunked(2).forEach { row ->
@@ -537,10 +549,10 @@ internal fun SleepTimerDialog(
                     .verticalScroll(rememberScrollState())
                     .padding(24.dp)
             ) {
-                DialogTitle("Sleep timer")
+                DialogTitle(stringResource(R.string.sleep_timer_title))
                 if (remainingMs != null) {
                     Text(
-                        "Stops in ${formatPlaybackTime(remainingMs)}",
+                        stringResource(R.string.sleep_timer_stops_in, formatPlaybackTime(remainingMs)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
                         textAlign = TextAlign.Center,
@@ -558,7 +570,7 @@ internal fun SleepTimerDialog(
                         ) {
                             row.forEach { minutes ->
                                 DialogOption(
-                                    text = "$minutes min",
+                                    text = stringResource(R.string.sleep_timer_minutes, minutes),
                                     onClick = { onSelect(minutes) },
                                 )
                             }
@@ -576,7 +588,7 @@ internal fun SleepTimerDialog(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        "Cancel timer",
+                        stringResource(R.string.sleep_timer_cancel),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -618,22 +630,23 @@ private fun RowScope.DialogOption(
     }
 }
 
-private fun speedLabel(speed: Float): String = when (speed) {
-    1f -> "1×"
-    else -> "${speed}×"
-}
+@Composable
+private fun speedLabel(speed: Float): String = stringResource(
+    R.string.playback_speed_value,
+    if (speed == 1f) "1" else speed.toString(),
+)
 
 internal fun setAsRingtone(context: android.content.Context, song: Song) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(context)) {
+    if (!Settings.System.canWrite(context)) {
         context.startActivity(
             Intent(
                 Settings.ACTION_MANAGE_WRITE_SETTINGS,
-                Uri.parse("package:" + context.packageName),
+                "package:${context.packageName}".toUri(),
             ),
         )
         Toast.makeText(
             context,
-            "Allow Sonora to change system settings, then try again.",
+            context.getString(R.string.ringtone_permission_required),
             Toast.LENGTH_LONG
         ).show()
         return
@@ -642,7 +655,7 @@ internal fun setAsRingtone(context: android.content.Context, song: Song) {
     kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
         runCatching {
             val resolver = context.contentResolver
-            val source = Uri.parse(song.uri)
+            val source = song.uri.toUri()
             val collection =
                 MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             val values = ContentValues().apply {
@@ -675,11 +688,19 @@ internal fun setAsRingtone(context: android.content.Context, song: Song) {
                     RingtoneManager.TYPE_RINGTONE,
                     uri
                 )
-                Toast.makeText(context, "Ringtone set", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.ringtone_set_success),
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
         }.onFailure {
             withContext(Dispatchers.Main) {
-                Toast.makeText(context, "Unable to set ringtone", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.ringtone_set_failed),
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
         }
     }

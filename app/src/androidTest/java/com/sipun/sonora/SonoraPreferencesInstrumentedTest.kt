@@ -129,8 +129,18 @@ class SonoraPreferencesInstrumentedTest {
             durationMs = 200_000L,
             uri = "content://media/external/audio/media/999001",
         )
-        preferences.saveLastPlayed(testSong, positionMs = 45_000L, durationMs = 200_000L, isPlaying = true)
-        preferences.savePlaybackPosition(testSong.id, positionMs = 60_000L, durationMs = 200_000L, isPlaying = false)
+        preferences.saveLastPlayed(
+            testSong,
+            positionMs = 45_000L,
+            durationMs = 200_000L,
+            isPlaying = true
+        )
+        preferences.savePlaybackPosition(
+            testSong.id,
+            positionMs = 60_000L,
+            durationMs = 200_000L,
+            isPlaying = false
+        )
         assertEquals(60_000L, preferences.lastPlayedPositionMs(testSong.id))
         assertFalse(preferences.isPlaying())
     }

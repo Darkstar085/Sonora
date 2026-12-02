@@ -24,12 +24,11 @@ internal class LyricsCache(private val directory: File) {
 
     fun isStale(key: String, maxAgeMs: Long): Boolean {
         val file = File(directory, sha256(key) + ".json")
-        if (!file.isFile) return true
-        return System.currentTimeMillis() - file.lastModified() >= maxAgeMs
+        return !file.isFile || System.currentTimeMillis() - file.lastModified() >= maxAgeMs
     }
 
     fun put(key: String, lyrics: Lyrics) {
-        runCatching {
+        try {
             directory.mkdirs()
             val file = File(directory, sha256(key) + ".json")
             file.writeText(
@@ -39,12 +38,14 @@ internal class LyricsCache(private val directory: File) {
                     )
                 )
             )
+        } catch (_: Exception) {
         }
     }
 
     fun remove(key: String) {
-        runCatching {
+        try {
             File(directory, sha256(key) + ".json").delete()
+        } catch (_: Exception) {
         }
     }
 

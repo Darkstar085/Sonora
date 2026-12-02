@@ -11,6 +11,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.sipun.sonora.R
 import com.sipun.sonora.data.media.AndroidMusicRepository
 import com.sipun.sonora.data.preferences.SonoraPreferences
 import com.sipun.sonora.domain.Song
@@ -609,9 +610,12 @@ class PlayerController(context: Context) {
         val uri = localConfiguration?.uri?.toString().orEmpty()
         return Song(
             id = id,
-            title = metadata.title?.toString().orEmpty().ifBlank { "Unknown title" },
-            artist = metadata.artist?.toString().orEmpty().ifBlank { "Unknown artist" },
-            album = metadata.albumTitle?.toString().orEmpty().ifBlank { "Unknown album" },
+            title = metadata.title?.toString().orEmpty()
+                .ifBlank { appContext.getString(R.string.metadata_unknown_title) },
+            artist = metadata.artist?.toString().orEmpty()
+                .ifBlank { appContext.getString(R.string.metadata_unknown_artist) },
+            album = metadata.albumTitle?.toString().orEmpty()
+                .ifBlank { appContext.getString(R.string.metadata_unknown_album) },
             durationMs = 0L,
             uri = uri,
             albumArtUri = metadata.artworkUri?.toString(),

@@ -3,7 +3,7 @@
 package com.sipun.sonora.ui.components
 
 import android.app.Activity
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -65,8 +65,8 @@ import kotlinx.coroutines.launch
 fun SongMoreButton(
     song: Song,
     preferences: SonoraPreferences,
-    playerController: PlayerController? = null,
     modifier: Modifier = Modifier,
+    playerController: PlayerController? = null,
     actions: SongActionConfig = SongActionConfig(),
     onOpenAlbum: ((String) -> Unit)? = null,
     onOpenArtist: ((String) -> Unit)? = null,
@@ -230,7 +230,7 @@ fun SongMoreButton(
                     onClick = {
                         showRemoveConfirmation = false
                         scope.launch {
-                            val uri = Uri.parse(song.uri)
+                            val uri = song.uri.toUri()
                             val deleteRequest =
                                 AudioMetadataEditor.getDeleteRequestIntentSender(context, uri)
                             if (deleteRequest != null) {
@@ -325,7 +325,6 @@ private fun SongMoreOption(
         LocalContentColor.current
     }
     ListItem(
-        headlineContent = { Text(label, color = contentColor) },
         leadingContent = {
             Icon(
                 icon,
@@ -338,5 +337,7 @@ private fun SongMoreOption(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+    ) {
+        Text(label, color = contentColor)
+    }
 }

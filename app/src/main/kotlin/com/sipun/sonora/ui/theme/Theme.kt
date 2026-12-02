@@ -183,7 +183,8 @@ fun SonoraTheme(
     }
     val dynamicScheme = if (dynamicColor) {
         val onPrimaryColor = if (palette.primary.luminance() > 0.5f) Color.Black else Color.White
-        val onPrimaryContainerColor = if (palette.container.luminance() > 0.5f) Color.Black else Color.White
+        val onPrimaryContainerColor =
+            if (palette.container.luminance() > 0.5f) Color.Black else Color.White
         if (darkTheme) darkColorScheme(
             primary = palette.primary,
             onPrimary = onPrimaryColor,
@@ -228,7 +229,8 @@ fun SonoraTheme(
             (dynamicScheme ?: SonoraPureBlackColors).copy(
                 primary = effectivePrimary,
                 onPrimary = if (effectivePrimary.luminance() > 0.5f) Color.Black else Color.White,
-                primaryContainer = dynamicScheme?.primaryContainer ?: accentColor.copy(alpha = 0.35f),
+                primaryContainer = dynamicScheme?.primaryContainer
+                    ?: accentColor.copy(alpha = 0.35f),
                 onPrimaryContainer = dynamicScheme?.onPrimaryContainer ?: accentColor,
                 background = Color.Black,
                 onBackground = Color(0xFFF5F5F5),

@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -40,9 +39,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sipun.sonora.R
 import com.sipun.sonora.data.preferences.SonoraPreferences
 import com.sipun.sonora.domain.Song
 import com.sipun.sonora.feature.sorting.SongSortOption
@@ -57,6 +58,7 @@ import com.sipun.sonora.ui.components.SongSortButton
 import com.sipun.sonora.ui.theme.SonoraWidthClass
 import com.sipun.sonora.ui.theme.accentGradientTint
 import com.sipun.sonora.ui.theme.classifyWindowLayout
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 
 @Composable
 internal fun SongList(
@@ -170,7 +172,7 @@ private fun SongListHeader(
         IconButton(onClick = onShuffle) {
             Icon(
                 Icons.Default.Shuffle,
-                contentDescription = "Shuffle songs",
+                contentDescription = stringResource(R.string.action_shuffle_songs),
                 tint = Color.White,
                 modifier = Modifier.accentGradientTint()
             )
@@ -209,12 +211,12 @@ internal fun FavoriteList(
                     .accentGradientTint()
             )
             Text(
-                "No favorites yet",
+                stringResource(R.string.favorites_empty_title),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(top = 14.dp)
             )
             Text(
-                "Tap the heart on a song to save it here.",
+                stringResource(R.string.favorites_empty_message),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )
@@ -346,7 +348,9 @@ internal fun AlbumList(songs: List<Song>, openAlbum: (String) -> Unit) {
         songs.groupBy { it.album.trim().lowercase() }
     }
     val sortedKeys = remember(albums) {
-        albums.keys.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { albums.getValue(it).first().album })
+        albums.keys.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) {
+            albums.getValue(it).first().album
+        })
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val layout = classifyWindowLayout(maxWidth, maxHeight)
@@ -364,7 +368,8 @@ internal fun AlbumList(songs: List<Song>, openAlbum: (String) -> Unit) {
                 val albumTitle = tracks.first().album
                 val distinctArtists = tracks.map { it.artist.trim() }.distinctBy { it.lowercase() }
                 val artistLabel =
-                    if (distinctArtists.size > 1) "Various Artists" else tracks.first().artist
+                    if (distinctArtists.size > 1) stringResource(R.string.various_artists)
+                    else tracks.first().artist
                 Card(
                     onClick = { openAlbum(albumTitle) },
                     modifier = Modifier.fillMaxWidth(),
@@ -419,7 +424,9 @@ internal fun ArtistList(songs: List<Song>, openArtist: (String) -> Unit) {
         songs.groupBy { it.artist.trim().lowercase() }
     }
     val sortedKeys = remember(artists) {
-        artists.keys.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { artists.getValue(it).first().artist })
+        artists.keys.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) {
+            artists.getValue(it).first().artist
+        })
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val layout = classifyWindowLayout(maxWidth, maxHeight)
@@ -458,7 +465,7 @@ internal fun ArtistList(songs: List<Song>, openArtist: (String) -> Unit) {
                                 SongArtworkImage(
                                     song = it,
                                     modifier = Modifier.fillMaxSize(),
-                                    contentDescription = "Artist artwork",
+                                    contentDescription = stringResource(R.string.artist_artwork),
                                 )
                             }
                         }

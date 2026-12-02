@@ -40,9 +40,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.sipun.sonora.R
 import com.sipun.sonora.ui.theme.SonoraRed
 import com.sipun.sonora.ui.theme.accentGradientTint
 import com.sipun.sonora.ui.theme.classifyWindowLayout
@@ -73,28 +75,28 @@ fun WelcomeScreen(
                 when (currentPage) {
                     0 -> WelcomePage(
                         brand = true,
-                        title = "Your music.\nYour way.",
-                        description = "A beautiful music player built for your local library.",
+                        title = stringResource(R.string.welcome_title_1),
+                        description = stringResource(R.string.welcome_description_1),
                         visual = { VinylVisual() },
-                        button = "Get Started",
+                        button = stringResource(R.string.welcome_action_get_started),
                         onClick = { page = 1 },
                         page = page,
                     )
 
                     1 -> WelcomePage(
-                        title = "Your library,\nbeautifully organized",
-                        description = "Browse albums, artists, playlists and every song on your device.",
+                        title = stringResource(R.string.welcome_title_2),
+                        description = stringResource(R.string.welcome_description_2),
                         visual = { LibraryVisual() },
-                        button = "Continue",
+                        button = stringResource(R.string.action_continue),
                         onClick = { page = 2 },
                         page = page,
                     )
 
                     else -> WelcomePage(
-                        title = "Let’s find your music",
-                        description = "Sonora needs access to your music library, photos, and videos to organize your media.",
+                        title = stringResource(R.string.welcome_title_3),
+                        description = stringResource(R.string.welcome_description_3),
                         visual = { PermissionVisual() },
-                        button = "Allow Music Access",
+                        button = stringResource(R.string.welcome_action_allow_music_access),
                         onClick = onRequestMusicAccess,
                         privacy = true,
                         page = page,
@@ -168,7 +170,12 @@ private fun WelcomePage(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (!layout.isShortHeight) Modifier.weight(1f, fill = false) else Modifier),
+                        .then(
+                            if (!layout.isShortHeight) Modifier.weight(
+                                1f,
+                                fill = false
+                            ) else Modifier
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     visual()
@@ -205,7 +212,7 @@ private fun WelcomePageTextAndActions(
     ) {
         if (brand) {
             Text(
-                text = "Sonora",
+                text = stringResource(R.string.brand_name),
                 style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(bottom = 10.dp),
@@ -259,13 +266,13 @@ private fun WelcomePageTextAndActions(
                     }
                     Column {
                         Text(
-                            "Your music stays on your device.",
+                            stringResource(R.string.welcome_privacy_title),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            "Sonora only accesses media stored on your device.",
+                            stringResource(R.string.welcome_privacy_description),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

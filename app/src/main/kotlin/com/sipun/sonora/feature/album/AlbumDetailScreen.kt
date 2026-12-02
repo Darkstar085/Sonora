@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,7 +87,8 @@ fun AlbumDetailScreen(
         isLoading = true
         try {
             repository.invalidateCache()
-            songs = repository.songs().filter { it.album.trim().equals(albumName.trim(), ignoreCase = true) }
+            songs = repository.songs()
+                .filter { it.album.trim().equals(albumName.trim(), ignoreCase = true) }
         } finally {
             isLoading = false
         }
@@ -95,7 +97,7 @@ fun AlbumDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Album") },
+                title = { Text(stringResource(R.string.album_title)) },
                 navigationIcon = {
                     SonoraBackButton(onClick = onBack)
                 },
@@ -129,8 +131,9 @@ fun AlbumDetailScreen(
                 remember(songs, sortOption, history) { sortSongs(songs, sortOption, history) }
             val first = sortedSongs.first()
             val distinctArtists = songs.map { it.artist.trim() }.distinctBy { it.lowercase() }
-            val artistLabel = if (distinctArtists.size > 1) "Various Artists" else first.artist
-            val trackCountText = if (songs.size == 1) "1 song" else "${songs.size} songs"
+            val artistLabel =
+                if (distinctArtists.size > 1) stringResource(R.string.various_artists) else first.artist
+            val trackCountText = pluralStringResource(R.plurals.song_count, songs.size, songs.size)
             val listState = rememberLazyListState()
 
             BoxWithConstraints(
@@ -183,7 +186,7 @@ fun AlbumDetailScreen(
                         ) {
                             item {
                                 Text(
-                                    "Songs",
+                                    stringResource(R.string.tab_songs),
                                     style = MaterialTheme.typography.titleLarge,
                                     modifier = Modifier.padding(bottom = 4.dp),
                                 )
@@ -234,14 +237,17 @@ fun AlbumDetailScreen(
                                     sortOption = sortOption,
                                     onOptionSelected = { option ->
                                         sortOptionKey = option.key
-                                        preferences.setSortOption(SongSortScope.ALBUM.key, option.key)
+                                        preferences.setSortOption(
+                                            SongSortScope.ALBUM.key,
+                                            option.key
+                                        )
                                     },
                                     maxArtSize = maxArtWidth,
                                 )
                             }
                             item {
                                 Text(
-                                    "Songs",
+                                    stringResource(R.string.tab_songs),
                                     style = MaterialTheme.typography.titleLarge,
                                     modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
                                 )

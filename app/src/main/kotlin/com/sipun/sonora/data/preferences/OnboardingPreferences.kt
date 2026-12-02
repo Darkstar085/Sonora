@@ -1,6 +1,7 @@
 package com.sipun.sonora.data.preferences
 
 import android.content.Context
+import androidx.core.content.edit
 
 class OnboardingPreferences(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences(
@@ -12,18 +13,18 @@ class OnboardingPreferences(context: Context) {
         preferences.getBoolean(WELCOME_COMPLETE, false)
 
     fun setWelcomeComplete() {
-        preferences.edit()
-            .putBoolean(WELCOME_COMPLETE, true)
-            .apply()
+        preferences.edit {
+            putBoolean(WELCOME_COMPLETE, true)
+        }
     }
 
     fun hasPromptedBatteryOptimization(): Boolean =
         preferences.getBoolean(BATTERY_OPT_PROMPTED, false)
 
     fun setBatteryOptimizationPrompted() {
-        preferences.edit()
-            .putBoolean(BATTERY_OPT_PROMPTED, true)
-            .apply()
+        preferences.edit {
+            putBoolean(BATTERY_OPT_PROMPTED, true)
+        }
     }
 
     private companion object {

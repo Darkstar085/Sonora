@@ -282,7 +282,7 @@ fun UpdateContent(
                 ) {
                     Image(
                         bitmap = appIcon,
-                        contentDescription = "Sonora",
+                        contentDescription = stringResource(R.string.brand_name),
                         modifier = Modifier.size(64.dp),
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

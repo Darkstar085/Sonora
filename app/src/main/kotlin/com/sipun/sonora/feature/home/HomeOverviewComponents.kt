@@ -109,7 +109,9 @@ internal fun LibraryLottieCard(
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Text(
-                            if (state.isPlaying) "Now playing" else "Paused",
+                            stringResource(
+                                if (state.isPlaying) R.string.home_now_playing else R.string.home_paused
+                            ),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                             style = MaterialTheme.typography.labelLarge,
                         )
@@ -181,7 +183,7 @@ internal fun LibraryLottieCard(
                             } else {
                                 Icons.Default.Repeat
                             },
-                            contentDescription = "Repeat",
+                            contentDescription = stringResource(R.string.playback_repeat),
                             modifier = Modifier
                                 .graphicsLayer { rotationZ = repeatRotation }
                                 .then(
@@ -202,7 +204,7 @@ internal fun LibraryLottieCard(
                     ) {
                         Icon(
                             Icons.Default.SkipPrevious,
-                            contentDescription = "Previous",
+                            contentDescription = stringResource(R.string.playback_previous),
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
@@ -223,7 +225,9 @@ internal fun LibraryLottieCard(
                         ) { playing ->
                             Icon(
                                 if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription = if (playing) "Pause" else "Play",
+                                contentDescription = stringResource(
+                                    if (playing) R.string.playback_pause else R.string.playback_play
+                                ),
                                 tint = Color.White,
                             )
                         }
@@ -237,7 +241,7 @@ internal fun LibraryLottieCard(
                     ) {
                         Icon(
                             Icons.Default.SkipNext,
-                            contentDescription = "Next",
+                            contentDescription = stringResource(R.string.playback_next),
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
@@ -252,7 +256,7 @@ internal fun LibraryLottieCard(
                     ) {
                         Icon(
                             Icons.Default.Shuffle,
-                            contentDescription = "Shuffle",
+                            contentDescription = stringResource(R.string.playback_shuffle),
                             modifier = Modifier
                                 .graphicsLayer {
                                     scaleX = shuffleScale
@@ -285,7 +289,11 @@ internal fun LibraryLottieCard(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        stringResource(R.string.song_count_other, songCount),
+                        androidx.compose.ui.res.pluralStringResource(
+                            R.plurals.song_count,
+                            songCount,
+                            songCount,
+                        ),
                         color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.headlineSmall,
                     )

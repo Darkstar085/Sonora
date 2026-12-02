@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sipun.sonora.R
@@ -54,17 +55,15 @@ fun AddToPlaylistDialog(songId: Long, preferences: SonoraPreferences, onDismiss:
                         items(playlists, key = { it.id }) { playlist ->
                             val added = songId in playlist.songIds
                             ListItem(
-                                headlineContent = { Text(playlist.name) },
                                 supportingContent = {
                                     Text(
                                         if (added) {
                                             stringResource(R.string.already_added)
-                                        } else if (playlist.songIds.size == 1) {
-                                            stringResource(R.string.song_count_one)
                                         } else {
-                                            stringResource(
-                                                R.string.song_count_other,
-                                                playlist.songIds.size
+                                            pluralStringResource(
+                                                R.plurals.song_count,
+                                                playlist.songIds.size,
+                                                playlist.songIds.size,
                                             )
                                         }
                                     )
@@ -96,7 +95,9 @@ fun AddToPlaylistDialog(songId: Long, preferences: SonoraPreferences, onDismiss:
                                         )
                                     }
                                 },
-                            )
+                            ) {
+                                Text(playlist.name)
+                            }
                         }
                     }
                 }

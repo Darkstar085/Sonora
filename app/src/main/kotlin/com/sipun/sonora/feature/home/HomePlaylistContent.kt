@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -41,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,6 +51,7 @@ import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.SonoraWidthClass
 import com.sipun.sonora.ui.theme.accentGradientTint
 import com.sipun.sonora.ui.theme.classifyWindowLayout
+import androidx.compose.foundation.lazy.grid.items as gridItems
 
 @Composable
 internal fun PlaylistList(
@@ -75,9 +76,12 @@ internal fun PlaylistList(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.your_playlists), style = MaterialTheme.typography.titleLarge)
                 Text(
-                    playlists.size.toString() + if (playlists.size == 1) " playlist" else " playlists",
+                    stringResource(R.string.your_playlists),
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    pluralStringResource(R.plurals.playlist_count, playlists.size, playlists.size),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -124,12 +128,12 @@ internal fun PlaylistList(
                         .accentGradientTint()
                 )
                 Text(
-                    "No playlists yet",
+                    stringResource(R.string.playlists_empty_title),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(top = 14.dp)
                 )
                 Text(
-                    "Create a playlist to organize your music.",
+                    stringResource(R.string.playlists_empty_message),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
                 )
@@ -248,7 +252,7 @@ private fun PlaylistCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    playlist.songIds.size.toString() + if (playlist.songIds.size == 1) " song" else " songs",
+                    pluralStringResource(R.plurals.song_count, playlist.songIds.size, playlist.songIds.size),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -1,6 +1,7 @@
 package com.sipun.sonora
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.net.toUri
 import com.sipun.sonora.core.update.UpdateInstaller
 import com.sipun.sonora.core.update.UpdateManager
 import com.sipun.sonora.core.update.UpdateNotificationHelper
@@ -201,6 +203,7 @@ class MainActivity : ComponentActivity() {
         pendingAudioUri = intent.data
     }
 
+    @SuppressLint("BatteryLife")
     private fun requestBatteryOptimizationExemption(onboardingPreferences: OnboardingPreferences) {
         if (onboardingPreferences.hasPromptedBatteryOptimization()) return
 
@@ -211,13 +214,14 @@ class MainActivity : ComponentActivity() {
         }
 
         onboardingPreferences.setBatteryOptimizationPrompted()
-        runCatching {
+        try {
             startActivity(
                 Intent(
                     Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    Uri.parse("package:" + packageName),
+                    "package:$packageName".toUri(),
                 ),
             )
+        } catch (_: Exception) {
         }
     }
 
