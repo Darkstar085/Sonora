@@ -1,59 +1,47 @@
 package com.sipun.sonora.data.preferences
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
 internal class LibraryPreferences(context: Context) {
-    private val preferences = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+    private val preferences =
+        context.applicationContext.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
 
-    fun favoriteIds(): Set<Long> =
-        preferences.getStringSet(FAVORITE_IDS, emptySet())
-            .orEmpty()
-            .mapNotNull(String::toLongOrNull)
-            .toSet()
+    init {
+        ensureInitialized(preferences)
+    }
+
+    val favoriteIdsFlow: StateFlow<Set<Long>> get() = _favoriteIds.asStateFlow()
+    val playlistsFlow: StateFlow<List<SonoraPlaylist>> get() = _playlists.asStateFlow()
+    val excludedFoldersFlow: StateFlow<Set<String>> get() = _excludedFolders.asStateFlow()
+
+    fun favoriteIds(): Set<Long> = _favoriteIds.value
 
     fun toggleFavorite(songId: Long): Boolean {
         val favorites = favoriteIds().toMutableSet()
-        val isFavorite = if (favorites.add(songId)) true else {
+        val isFavorite = if (favorites.add(songId)) {
+            true
+        } else {
             favorites.remove(songId)
             false
         }
         preferences.edit()
             .putStringSet(FAVORITE_IDS, favorites.map(Long::toString).toSet())
             .apply()
+        _favoriteIds.value = favorites.toSet()
         return isFavorite
     }
 
-    fun playlists(): List<SonoraPlaylist> =
-        preferences.getStringSet(PLAYLISTS, emptySet())
-            .orEmpty()
-            .mapNotNull { encoded ->
-                if (encoded.startsWith("{")) {
-                    runCatching {
-                        val json = JSONObject(encoded)
-                        val id = json.getString("id")
-                        val name = json.getString("name")
-                        val songIdsArray = json.optJSONArray("songIds") ?: JSONArray()
-                        val ids = buildList(songIdsArray.length()) {
-                            for (i in 0 until songIdsArray.length()) {
-                                add(songIdsArray.getLong(i))
-                            }
-                        }
-                        SonoraPlaylist(id, name, ids)
-                    }.getOrNull()
-                } else {
-                    val parts = encoded.split('|', limit = 3)
-                    if (parts.size != 3) return@mapNotNull null
-                    val ids = parts[2].split(',').mapNotNull(String::toLongOrNull)
-                    SonoraPlaylist(parts[0], parts[1], ids)
-                }
-            }
-            .sortedBy { it.name.lowercase() }
+    fun playlists(): List<SonoraPlaylist> = _playlists.value
 
     fun createPlaylist(name: String): SonoraPlaylist? {
         val cleanName = name.trim()
         if (cleanName.isBlank()) return null
+        if (playlists().any { it.name.equals(cleanName, ignoreCase = true) }) return null
         val playlist = SonoraPlaylist(
             id = "playlist_" + System.currentTimeMillis(),
             name = cleanName,
@@ -99,15 +87,15 @@ internal class LibraryPreferences(context: Context) {
         preferences.edit().putString("$SORT_OPTION_PREFIX$scope", option).apply()
     }
 
-    fun excludedFolders(): Set<String> =
-        preferences.getStringSet(EXCLUDED_FOLDERS, emptySet())
-            .orEmpty()
+    fun excludedFolders(): Set<String> = _excludedFolders.value
+
+    fun setExcludedFolders(folders: Set<String>) {
+        val cleaned = folders
             .map { it.trim() }
             .filter { it.isNotBlank() && it != "/" && it != "/storage/emulated/0" }
             .toSet()
-
-    fun setExcludedFolders(folders: Set<String>) {
-        preferences.edit().putStringSet(EXCLUDED_FOLDERS, folders).apply()
+        preferences.edit().putStringSet(EXCLUDED_FOLDERS, cleaned).apply()
+        _excludedFolders.value = cleaned
     }
 
     fun addExcludedFolder(folder: String) {
@@ -127,10 +115,11 @@ internal class LibraryPreferences(context: Context) {
     }
 
     private fun savePlaylists(playlists: List<SonoraPlaylist>) {
+        val sorted = playlists.sortedBy { it.name.lowercase() }
         preferences.edit()
             .putStringSet(
                 PLAYLISTS,
-                playlists.map { playlist ->
+                sorted.map { playlist ->
                     JSONObject().apply {
                         put("id", playlist.id)
                         put("name", playlist.name)
@@ -139,6 +128,7 @@ internal class LibraryPreferences(context: Context) {
                 }.toSet(),
             )
             .apply()
+        _playlists.value = sorted
     }
 
     private companion object {
@@ -148,5 +138,55 @@ internal class LibraryPreferences(context: Context) {
         const val EXCLUDED_FOLDERS = "excluded_folders"
         const val SORT_OPTION_PREFIX = "sort_option_"
         const val DEFAULT_SORT_OPTION = "TITLE_ASC"
+
+        @Volatile
+        private var initialized = false
+        private val _favoriteIds = MutableStateFlow<Set<Long>>(emptySet())
+        private val _playlists = MutableStateFlow<List<SonoraPlaylist>>(emptyList())
+        private val _excludedFolders = MutableStateFlow<Set<String>>(emptySet())
+
+        fun ensureInitialized(prefs: android.content.SharedPreferences) {
+            if (initialized) return
+            synchronized(this) {
+                if (initialized) return
+                _favoriteIds.value = prefs.getStringSet(FAVORITE_IDS, emptySet())
+                    .orEmpty()
+                    .mapNotNull(String::toLongOrNull)
+                    .toSet()
+                _playlists.value = readPlaylists(prefs)
+                _excludedFolders.value = prefs.getStringSet(EXCLUDED_FOLDERS, emptySet())
+                    .orEmpty()
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() && it != "/" && it != "/storage/emulated/0" }
+                    .toSet()
+                initialized = true
+            }
+        }
+
+        private fun readPlaylists(prefs: android.content.SharedPreferences): List<SonoraPlaylist> =
+            prefs.getStringSet(PLAYLISTS, emptySet())
+                .orEmpty()
+                .mapNotNull { encoded ->
+                    if (encoded.startsWith("{")) {
+                        runCatching {
+                            val json = JSONObject(encoded)
+                            val id = json.getString("id")
+                            val name = json.getString("name")
+                            val songIdsArray = json.optJSONArray("songIds") ?: JSONArray()
+                            val ids = buildList(songIdsArray.length()) {
+                                for (i in 0 until songIdsArray.length()) {
+                                    add(songIdsArray.getLong(i))
+                                }
+                            }
+                            SonoraPlaylist(id, name, ids)
+                        }.getOrNull()
+                    } else {
+                        val parts = encoded.split('|', limit = 3)
+                        if (parts.size != 3) return@mapNotNull null
+                        val ids = parts[2].split(',').mapNotNull(String::toLongOrNull)
+                        SonoraPlaylist(parts[0], parts[1], ids)
+                    }
+                }
+                .sortedBy { it.name.lowercase() }
     }
 }

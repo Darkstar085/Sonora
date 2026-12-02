@@ -126,6 +126,7 @@ class AndroidMusicRepository : MusicRepository {
             MediaStore.Audio.Media.RELATIVE_PATH,
             MediaStore.Audio.Media.DISPLAY_NAME,
             MediaStore.Audio.Media.DATE_ADDED,
+            MediaStore.Audio.Media.DATE_MODIFIED,
             MediaStore.Audio.Media.DATA,
         )
         val selection = MediaStore.Audio.Media.IS_MUSIC + " != 0"
@@ -150,6 +151,7 @@ class AndroidMusicRepository : MusicRepository {
             val relativePath = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.RELATIVE_PATH)
             val displayName = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
             val dateAdded = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
+            val dateModified = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
             val dataIndex = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
 
             while (cursor.moveToNext()) {
@@ -187,8 +189,16 @@ class AndroidMusicRepository : MusicRepository {
                     trackNumber = cursor.getInt(track).takeIf { it > 0 },
                     year = cursor.getInt(year).takeIf { it > 0 },
                 )
+                val modifiedSeconds = cursor.getLong(dateModified)
                 val metadata = if (displayNameValue.endsWith(".wav", ignoreCase = true)) {
-                    readWavMetadata(contentResolver, uri, mediaStoreMetadata) ?: mediaStoreMetadata
+                    readWavMetadataCached(
+                        songId = songId,
+                        dateModified = modifiedSeconds,
+                        dataPath = dataPath,
+                        contentResolver = contentResolver,
+                        uri = uri,
+                        fallback = mediaStoreMetadata,
+                    ) ?: mediaStoreMetadata
                 } else {
                     mediaStoreMetadata
                 }
@@ -229,11 +239,40 @@ private data class MediaStoreMetadata(
     val year: Int?,
 )
 
-private fun readWavMetadata(
+private data class CachedWavKey(val songId: Long, val dateModified: Long)
+
+private val wavMetadataCache = java.util.concurrent.ConcurrentHashMap<CachedWavKey, MediaStoreMetadata>()
+
+private fun readWavMetadataCached(
+    songId: Long,
+    dateModified: Long,
+    dataPath: String,
     contentResolver: ContentResolver,
     uri: Uri,
     fallback: MediaStoreMetadata,
 ): MediaStoreMetadata? {
+    val key = CachedWavKey(songId, dateModified)
+    wavMetadataCache[key]?.let { return it }
+    val resolved = readWavMetadata(dataPath, contentResolver, uri, fallback)
+    if (resolved != null) {
+        wavMetadataCache[key] = resolved
+    }
+    return resolved
+}
+
+private fun readWavMetadata(
+    dataPath: String,
+    contentResolver: ContentResolver,
+    uri: Uri,
+    fallback: MediaStoreMetadata,
+): MediaStoreMetadata? {
+    val directFile = dataPath.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.isFile && it.canRead() }
+    if (directFile != null) {
+        return runCatching {
+            val tag = AudioTagger.read(Path(directFile.absolutePath)).tag
+            extractWavMetadata(tag, fallback)
+        }.getOrNull()
+    }
     val temp = File.createTempFile("sonora-wav-", ".wav")
     return try {
         contentResolver.openInputStream(uri).use { input ->
@@ -241,21 +280,27 @@ private fun readWavMetadata(
             temp.outputStream().use { output -> input.copyTo(output) }
         }
         val tag = AudioTagger.read(Path(temp.absolutePath)).tag
-        fun value(key: FieldKey): String = tag.first(key).orEmpty()
-
-        MediaStoreMetadata(
-            title = value(FieldKey.TITLE).ifBlank { fallback.title },
-            artist = value(FieldKey.ARTIST).ifBlank { fallback.artist },
-            album = value(FieldKey.ALBUM).ifBlank { fallback.album },
-            genre = value(FieldKey.GENRE).takeIf { it.isNotBlank() } ?: fallback.genre,
-            trackNumber = parseTrackNumber(value(FieldKey.TRACK)) ?: fallback.trackNumber,
-            year = value(FieldKey.YEAR).toIntOrNull() ?: fallback.year,
-        )
+        extractWavMetadata(tag, fallback)
     } catch (_: Exception) {
         null
     } finally {
         temp.delete()
     }
+}
+
+private fun extractWavMetadata(
+    tag: org.jaudiotagger.kt.tag.Tag,
+    fallback: MediaStoreMetadata,
+): MediaStoreMetadata {
+    fun value(key: FieldKey): String = tag.first(key).orEmpty()
+    return MediaStoreMetadata(
+        title = value(FieldKey.TITLE).ifBlank { fallback.title },
+        artist = value(FieldKey.ARTIST).ifBlank { fallback.artist },
+        album = value(FieldKey.ALBUM).ifBlank { fallback.album },
+        genre = value(FieldKey.GENRE).takeIf { it.isNotBlank() } ?: fallback.genre,
+        trackNumber = parseTrackNumber(value(FieldKey.TRACK)) ?: fallback.trackNumber,
+        year = value(FieldKey.YEAR).toIntOrNull() ?: fallback.year,
+    )
 }
 
 private fun parseTrackNumber(value: String): Int? =

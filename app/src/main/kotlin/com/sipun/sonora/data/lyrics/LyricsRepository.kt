@@ -26,14 +26,24 @@ internal class LyricsRepository(context: Context) {
     private val refreshingKeys = ConcurrentHashMap.newKeySet<String>()
 
     suspend fun get(song: Song): Lyrics? = withContext(Dispatchers.IO) {
-        val key = "lrclib-v2|" + listOf(song.title, song.artist, song.album)
-            .joinToString("|") { it.trim().lowercase(Locale.ROOT) }
+        val sidecar = readSidecarLyrics(song.uri)
+        if (sidecar != null && sidecar.lines.isNotEmpty()) return@withContext sidecar
 
+        val embedded = readEmbeddedLyrics(song.uri)
+        if (embedded?.synced == true && embedded.lines.isNotEmpty()) {
+            return@withContext embedded
+        }
+
+        val key = cacheKey(song)
         cache.get(key)?.takeIf { it.lines.isNotEmpty() }?.let { cached ->
             if (cache.isStale(key, CACHE_TTL_MS)) {
                 refreshInBackground(key, song)
             }
             return@withContext cached
+        }
+
+        if (embedded != null && embedded.lines.isNotEmpty()) {
+            return@withContext embedded
         }
 
         val online = try {
@@ -44,19 +54,16 @@ internal class LyricsRepository(context: Context) {
             null
         }
         if (online != null) return@withContext online
-
-        val sidecar = readSidecarLyrics(song.uri)
-        if (sidecar != null && sidecar.lines.isNotEmpty()) return@withContext sidecar
-
-        val embedded = readEmbeddedLyrics(song.uri)
-        if (embedded?.synced == true && embedded.lines.isNotEmpty()) {
-            return@withContext embedded
-        }
-        if (embedded != null && embedded.lines.isNotEmpty()) {
-            return@withContext embedded
-        }
         null
     }
+
+    fun invalidate(song: Song) {
+        cache.remove(cacheKey(song))
+    }
+
+    private fun cacheKey(song: Song): String =
+        "lrclib-v2|" + listOf(song.title, song.artist, song.album)
+            .joinToString("|") { it.trim().lowercase(Locale.ROOT) }
 
     private fun refreshInBackground(key: String, song: Song) {
         if (!refreshingKeys.add(key)) return

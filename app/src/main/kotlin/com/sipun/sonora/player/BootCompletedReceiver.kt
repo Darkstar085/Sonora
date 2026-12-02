@@ -8,7 +8,7 @@ import com.sipun.sonora.data.preferences.SonoraPreferences
 class BootCompletedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
-            SonoraPreferences(context).clearLastPlayed()
+            SonoraPreferences(context).setIsPlaying(false)
         }
     }
 }

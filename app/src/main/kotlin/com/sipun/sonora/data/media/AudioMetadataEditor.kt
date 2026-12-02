@@ -232,6 +232,9 @@ object AudioMetadataEditor {
             }.getOrDefault(false)
 
             resolver.notifyChange(audioUri, null, ContentResolver.NOTIFY_UPDATE)
+            com.sipun.sonora.player.ArtworkLoader.invalidate(audioUri)
+            com.sipun.sonora.player.ArtworkLoader.invalidate(song.albumArtUri)
+            com.sipun.sonora.data.lyrics.LyricsRepository(context).invalidate(song)
 
             if (!mediaStoreUpdated) {
                 rescanMediaStore(context, audioUri)

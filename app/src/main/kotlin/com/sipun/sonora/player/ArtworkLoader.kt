@@ -19,6 +19,14 @@ internal class ArtworkLoader(private val context: Context) {
         private val memoryCache = object : android.util.LruCache<String, ByteArray>(MAX_MEMORY_CACHE_BYTES) {
             override fun sizeOf(key: String, value: ByteArray): Int = value.size
         }
+
+        fun invalidate(uri: Uri?) {
+            if (uri != null) memoryCache.remove(uri.toString())
+        }
+
+        fun invalidate(uriString: String?) {
+            if (!uriString.isNullOrBlank()) memoryCache.remove(uriString)
+        }
     }
 
     fun extractEmbeddedArtwork(uri: Uri?): ByteArray? {

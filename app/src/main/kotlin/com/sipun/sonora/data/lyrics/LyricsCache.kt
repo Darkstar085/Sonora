@@ -42,6 +42,12 @@ internal class LyricsCache(private val directory: File) {
         }
     }
 
+    fun remove(key: String) {
+        runCatching {
+            File(directory, sha256(key) + ".json").delete()
+        }
+    }
+
     private fun sha256(value: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))

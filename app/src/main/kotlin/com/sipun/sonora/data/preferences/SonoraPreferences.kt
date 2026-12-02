@@ -2,6 +2,7 @@ package com.sipun.sonora.data.preferences
 
 import android.content.Context
 import com.sipun.sonora.domain.Song
+import kotlinx.coroutines.flow.StateFlow
 
 data class SonoraPlaylist(
     val id: String,
@@ -18,6 +19,16 @@ data class SonoraPlaylist(
 class SonoraPreferences(context: Context) {
     private val library = LibraryPreferences(context)
     private val playback = PlaybackPreferences(context)
+
+    val favoriteIdsFlow: StateFlow<Set<Long>> get() = library.favoriteIdsFlow
+    val playlistsFlow: StateFlow<List<SonoraPlaylist>> get() = library.playlistsFlow
+    val excludedFoldersFlow: StateFlow<Set<String>> get() = library.excludedFoldersFlow
+    val keepScreenAwakeFlow: StateFlow<Boolean> get() = playback.keepScreenAwakeFlow
+    val normalizeVolumeFlow: StateFlow<Boolean> get() = playback.normalizeVolumeFlow
+    val gaplessPlaybackFlow: StateFlow<Boolean> get() = playback.gaplessPlaybackFlow
+    val crossfadeSecondsFlow: StateFlow<Int> get() = playback.crossfadeSecondsFlow
+    val playbackSpeedFlow: StateFlow<Float> get() = playback.playbackSpeedFlow
+    val listeningHistoryIdsFlow: StateFlow<List<Long>> get() = playback.listeningHistoryIdsFlow
 
     fun favoriteIds(): Set<Long> = library.favoriteIds()
 
@@ -39,6 +50,18 @@ class SonoraPreferences(context: Context) {
         isPlaying = isPlaying,
         shuffleEnabled = shuffleEnabled,
         repeatMode = repeatMode,
+    )
+
+    fun savePlaybackPosition(
+        songId: Long,
+        positionMs: Long,
+        durationMs: Long,
+        isPlaying: Boolean,
+    ) = playback.savePlaybackPosition(
+        songId = songId,
+        positionMs = positionMs,
+        durationMs = durationMs,
+        isPlaying = isPlaying,
     )
 
     fun isPlaying(): Boolean = playback.isPlaying()
@@ -75,6 +98,10 @@ class SonoraPreferences(context: Context) {
     fun keepScreenAwake(): Boolean = playback.keepScreenAwake()
 
     fun setKeepScreenAwake(enabled: Boolean) = playback.setKeepScreenAwake(enabled)
+
+    fun playbackSpeed(): Float = playback.playbackSpeed()
+
+    fun setPlaybackSpeed(speed: Float) = playback.setPlaybackSpeed(speed)
 
     fun listeningHistoryIds(): List<Long> = playback.listeningHistoryIds()
 
