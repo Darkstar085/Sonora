@@ -61,7 +61,7 @@ fun SonoraApp(
             playerState.currentSong != null
 
     val preferences = remember(context) { SonoraPreferences(context.applicationContext) }
-    val keepScreenAwake = preferences.keepScreenAwake()
+    val keepScreenAwake by preferences.keepScreenAwakeFlow.collectAsStateWithLifecycle()
     val activity = context as? Activity
 
     DisposableEffect(keepScreenAwake, playerState.isPlaying) {

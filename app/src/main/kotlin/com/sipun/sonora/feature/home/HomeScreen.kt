@@ -43,7 +43,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,9 +110,11 @@ fun HomeScreen(
     var songs by remember { mutableStateOf<List<Song>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
-    var favoriteIds by remember { mutableStateOf(preferences.favoriteIds()) }
-    var playlists by remember { mutableStateOf(preferences.playlists()) }
+    val favoriteIds by preferences.favoriteIdsFlow.collectAsStateWithLifecycle()
+    val playlists by preferences.playlistsFlow.collectAsStateWithLifecycle()
     val playerState by playerController.state.collectAsStateWithLifecycle()
+    val permissionErrorText = stringResource(R.string.home_permission_error)
+    val genericLoadErrorText = stringResource(R.string.home_load_error)
 
     LaunchedEffect(metadataRefreshVersion) {
         repository.invalidateCache()
@@ -121,14 +122,12 @@ fun HomeScreen(
         loadError = null
         try {
             songs = repository.songs()
-            favoriteIds = preferences.favoriteIds()
-            playlists = preferences.playlists()
         } catch (error: CancellationException) {
             throw error
-        } catch (error: SecurityException) {
-            loadError = context.getString(R.string.home_permission_error)
+        } catch (_: SecurityException) {
+            loadError = permissionErrorText
         } catch (error: Exception) {
-            loadError = error.message ?: context.getString(R.string.home_load_error)
+            loadError = error.message ?: genericLoadErrorText
         } finally {
             isLoading = false
         }
@@ -140,6 +139,21 @@ fun HomeScreen(
                     it.title.contains(query, true) ||
                     it.artist.contains(query, true) ||
                     it.album.contains(query, true)
+        }
+    }
+    val filteredFavorites = remember(songs, favoriteIds, query) {
+        songs.filter {
+            it.id in favoriteIds && (
+                    query.isBlank() ||
+                            it.title.contains(query, true) ||
+                            it.artist.contains(query, true) ||
+                            it.album.contains(query, true)
+                    )
+        }
+    }
+    val filteredPlaylists = remember(playlists, query) {
+        playlists.filter {
+            query.isBlank() || it.name.contains(query, true)
         }
     }
 
@@ -185,8 +199,11 @@ fun HomeScreen(
                         IconButton(
                             onClick = {
                                 searchActive = !searchActive
-                                if (searchActive) scope.launch { pagerState.animateScrollToPage(1) } else query =
-                                    ""
+                                if (searchActive && pagerState.currentPage == 0) {
+                                    scope.launch { pagerState.animateScrollToPage(1) }
+                                } else if (!searchActive) {
+                                    query = ""
+                                }
                             },
                         ) {
                             Icon(
@@ -244,8 +261,8 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = tabIcons[index],
                                     contentDescription = stringResource(label),
-                                    tint = Color.White,
-                                    modifier = Modifier.accentGradientTint(),
+                                    tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = if (selected) Modifier.accentGradientTint() else Modifier,
                                 )
                             }
 
@@ -305,7 +322,10 @@ fun HomeScreen(
                                 preferences,
                                 onOpenNowPlaying,
                                 onOpenAlbum,
-                                onOpenArtist
+                                onOpenArtist,
+                                onNavigateToTab = { targetPage ->
+                                    scope.launch { pagerState.animateScrollToPage(targetPage) }
+                                },
                             )
 
                             1 -> if (filtered.isEmpty() && query.isNotBlank()) EmptySearchState(
@@ -322,28 +342,33 @@ fun HomeScreen(
                                     scope.launch {
                                         repository.invalidateCache()
                                         songs = repository.songs()
-                                        favoriteIds = preferences.favoriteIds()
-                                        playlists = preferences.playlists()
                                     }
                                 },
                             )
 
-                            2 -> AlbumList(filtered, onOpenAlbum)
-                            3 -> ArtistList(filtered, onOpenArtist)
-                            4 -> FavoriteList(
-                                songs.filter { it.id in favoriteIds },
+                            2 -> if (filtered.isEmpty() && query.isNotBlank()) EmptySearchState(query)
+                            else AlbumList(filtered, onOpenAlbum)
+
+                            3 -> if (filtered.isEmpty() && query.isNotBlank()) EmptySearchState(query)
+                            else ArtistList(filtered, onOpenArtist)
+
+                            4 -> if (filteredFavorites.isEmpty() && query.isNotBlank()) EmptySearchState(query)
+                            else FavoriteList(
+                                filteredFavorites,
                                 playerController,
                                 preferences,
                                 onOpenNowPlaying,
                                 onOpenAlbum,
                                 onOpenArtist,
-                            ) {
-                                favoriteIds = preferences.favoriteIds()
-                            }
+                            ) {}
 
-                            else -> PlaylistList(playlists, onOpenPlaylist, onRefresh = {
-                                playlists = preferences.playlists()
-                            }, preferences = preferences)
+                            else -> if (filteredPlaylists.isEmpty() && query.isNotBlank()) EmptySearchState(query)
+                            else PlaylistList(
+                                filteredPlaylists,
+                                onOpenPlaylist,
+                                onRefresh = {},
+                                preferences = preferences,
+                            )
                         }
                     }
                 }

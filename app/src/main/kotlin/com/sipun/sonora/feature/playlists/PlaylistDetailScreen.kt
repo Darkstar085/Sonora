@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -47,6 +48,7 @@ import com.sipun.sonora.feature.sorting.sortSongs
 import com.sipun.sonora.player.PlayerController
 import com.sipun.sonora.ui.components.PlayingEqualizer
 import com.sipun.sonora.ui.components.SongActionConfig
+import com.sipun.sonora.ui.components.SongArtworkImage
 import com.sipun.sonora.ui.components.SongCollectionControls
 import com.sipun.sonora.ui.components.SongMoreButton
 import com.sipun.sonora.ui.components.SonoraBackButton
@@ -66,9 +68,9 @@ fun PlaylistDetailScreen(
     val playerState by playerController.state.collectAsStateWithLifecycle()
     val repository = remember(context, metadataRefreshVersion) { AndroidMusicRepository(context) }
     val preferences = remember(context) { SonoraPreferences(context) }
-    var playlist by remember {
-        mutableStateOf(
-            preferences.playlists().firstOrNull { it.id == playlistId })
+    val playlists by preferences.playlistsFlow.collectAsStateWithLifecycle()
+    val playlist = remember(playlists, playlistId) {
+        playlists.firstOrNull { it.id == playlistId }
     }
     var allSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
     var sortOption by remember(playlistId) {
@@ -133,7 +135,7 @@ fun PlaylistDetailScreen(
                             )
                         }
                         Text(
-                            playlist?.name ?: "Playlist",
+                            playlist.name,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                             maxLines = 2,
@@ -183,8 +185,20 @@ fun PlaylistDetailScreen(
                             Text(
                                 (index + 1).toString().padStart(2, '0'),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(34.dp)
+                                modifier = Modifier.width(30.dp)
                             )
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                            ) {
+                                SongArtworkImage(
+                                    song = song,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     song.title,
@@ -214,14 +228,14 @@ fun PlaylistDetailScreen(
                                     showRemoveFromPlaylist = true,
                                     showPlayNext = true,
                                     showAddToQueue = true,
+                                    showEditMetadata = true,
                                 ),
                                 onOpenAlbum = onOpenAlbum,
                                 onOpenArtist = onOpenArtist,
                                 onRemoveFromPlaylist = {
                                     preferences.removeFromPlaylist(playlistId, song.id)
-                                    playlist =
-                                        preferences.playlists().firstOrNull { it.id == playlistId }
                                 },
+                                onChanged = AndroidMusicRepository::notifyMetadataChanged,
                             )
                         }
                     }

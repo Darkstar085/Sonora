@@ -13,7 +13,6 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -25,16 +24,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -91,8 +89,6 @@ import com.sipun.sonora.ui.components.AddToPlaylistDialog
 import com.sipun.sonora.ui.components.SongArtworkImage
 import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.accentGradientTint
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 @Composable
@@ -100,11 +96,13 @@ fun NowPlayingScreen(
     playerController: PlayerController,
     onBack: () -> Unit,
     onOpenAlbum: (String) -> Unit,
+    onOpenArtist: (String) -> Unit,
     onOpenLyrics: () -> Unit,
 ) {
     val context = LocalContext.current
     val preferences = remember(context) { SonoraPreferences(context) }
     val state by playerController.state.collectAsStateWithLifecycle()
+    val favoriteIds by preferences.favoriteIdsFlow.collectAsStateWithLifecycle()
     val artworkScale = animateFloatAsState(
         targetValue = if (state.isPlaying) 1f else 0.985f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 280f),
@@ -123,16 +121,6 @@ fun NowPlayingScreen(
         targetValue = if (state.shuffleEnabled) 1.12f else 1f,
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 360f),
         label = "shuffle_scale",
-    ).value
-    val repeatTint = animateColorAsState(
-        targetValue = if (state.repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(220),
-        label = "repeat_tint",
-    ).value
-    val shuffleTint = animateColorAsState(
-        targetValue = if (state.shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(220),
-        label = "shuffle_tint",
     ).value
     val playPauseHaloTransition = rememberInfiniteTransition(label = "play_pause_halo")
     val playingHaloScale = playPauseHaloTransition.animateFloat(
@@ -159,20 +147,16 @@ fun NowPlayingScreen(
     var showPlaylistPicker by remember { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
-    var showArtist by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var showEditMetadata by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
     var showRemoveConfirmation by remember { mutableStateOf(false) }
-    var favorite by remember(state.currentSong?.id) {
-        mutableStateOf(state.currentSong?.id?.let { it in preferences.favoriteIds() } == true)
-    }
+    val favorite = state.currentSong?.id?.let { it in favoriteIds } == true
     val favoriteComposition by rememberLottieComposition(
         LottieCompositionSpec.RawRes(R.raw.fav),
     )
     val favoriteAnimation = rememberLottieAnimatable()
-    var sleepTimerJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var fileAudioInfo by remember {
         mutableStateOf(AudioInfo(bitrate = "—", format = "AUDIO", sampleRate = "—"))
     }
@@ -186,13 +170,14 @@ fun NowPlayingScreen(
             (if (khz % 1f == 0f) "${khz.toInt()}" else khz.toString()) + " kHz"
         } else fileAudioInfo.sampleRate,
     )
+    val removedFromLibraryText = stringResource(R.string.remove_from_library)
     val deleteRequestLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             Toast.makeText(
                 context,
-                context.getString(R.string.remove_from_library),
+                removedFromLibraryText,
                 Toast.LENGTH_SHORT,
             ).show()
             playerController.skipNext()
@@ -207,13 +192,6 @@ fun NowPlayingScreen(
         }
     }
 
-    LaunchedEffect(state.isPlaying) {
-        while (state.isPlaying) {
-            playerController.refresh()
-            delay(500)
-        }
-    }
-
     if (showPlaylistPicker) {
         state.currentSong?.let { song ->
             AddToPlaylistDialog(song.id, preferences) { showPlaylistPicker = false }
@@ -222,6 +200,8 @@ fun NowPlayingScreen(
 
     if (showMore) {
         MoreOptionsSheet(
+            playbackSpeed = state.playbackSpeed,
+            sleepTimerRemainingMs = state.sleepTimerRemainingMs,
             onDismiss = { showMore = false },
             onAlbum = {
                 showMore = false
@@ -229,7 +209,7 @@ fun NowPlayingScreen(
             },
             onArtist = {
                 showMore = false
-                showArtist = true
+                state.currentSong?.let { onOpenArtist(it.artist) }
             },
             onPlaylist = {
                 showMore = false
@@ -275,20 +255,12 @@ fun NowPlayingScreen(
                 if (index >= 0) playerController.playQueue(state.queue, index)
                 showQueue = false
             },
-            onDismiss = { showQueue = false },
-        )
-    }
-
-    if (showArtist) {
-        ArtistDialog(
-            artist = state.currentSong?.artist.orEmpty(),
-            songs = state.queue.filter { it.artist == state.currentSong?.artist },
-            onSelect = { song ->
-                val index = state.queue.indexOfFirst { it.id == song.id }
-                if (index >= 0) playerController.playQueue(state.queue, index)
-                showArtist = false
+            onRemove = { index -> playerController.removeFromQueue(index) },
+            onClear = {
+                playerController.clearQueue()
+                showQueue = false
             },
-            onDismiss = { showArtist = false },
+            onDismiss = { showQueue = false },
         )
     }
 
@@ -313,7 +285,7 @@ fun NowPlayingScreen(
 
     if (showSpeed) {
         PlaybackSpeedDialog(
-            currentSpeed = 1f,
+            currentSpeed = state.playbackSpeed,
             onSelect = {
                 playerController.setPlaybackSpeed(it)
                 showSpeed = false
@@ -324,14 +296,9 @@ fun NowPlayingScreen(
 
     if (showSleepTimer) {
         SleepTimerDialog(
+            remainingMs = state.sleepTimerRemainingMs,
             onSelect = { minutes ->
-                sleepTimerJob?.cancel()
-                if (minutes != null) {
-                    sleepTimerJob = scope.launch {
-                        delay(minutes * 60_000L)
-                        playerController.togglePlayPause()
-                    }
-                }
+                playerController.startSleepTimer(minutes)
                 showSleepTimer = false
             },
             onDismiss = { showSleepTimer = false },
@@ -363,7 +330,7 @@ fun NowPlayingScreen(
                                 Toast.makeText(
                                     context,
                                     if (removed) {
-                                        context.getString(R.string.remove_from_library)
+                                        removedFromLibraryText
                                     } else {
                                         "Unable to remove this song"
                                     },
@@ -420,7 +387,6 @@ fun NowPlayingScreen(
         },
     ) { padding ->
         val song = state.currentSong
-        val max = state.durationMs.coerceAtLeast(1L)
 
         Column(
             Modifier
@@ -436,7 +402,7 @@ fun NowPlayingScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .height(44.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     AnimatedContent(
@@ -482,43 +448,49 @@ fun NowPlayingScreen(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
 
-            Crossfade(
-                targetState = song?.id,
-                label = "album_art_transition",
-            ) { currentSongId ->
-                Box(
-                    Modifier
-                        .fillMaxWidth(0.86f)
-                        .widthIn(max = 368.dp)
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(30.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (currentSongId != null && song?.id == currentSongId) {
-                        SongArtworkImage(
-                            song = song,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(30.dp))
-                                .graphicsLayer {
-                                    scaleX = artworkScale
-                                    scaleY = artworkScale
-                                },
-                            artworkData = state.artworkData,
-                        )
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                val artSize = minOf(maxWidth * 0.86f, maxHeight, 368.dp)
+                Crossfade(
+                    targetState = song?.id,
+                    label = "album_art_transition",
+                ) { currentSongId ->
+                    Box(
+                        Modifier
+                            .size(artSize)
+                            .clip(RoundedCornerShape(30.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (currentSongId != null && song?.id == currentSongId) {
+                            SongArtworkImage(
+                                song = song,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(30.dp))
+                                    .graphicsLayer {
+                                        scaleX = artworkScale
+                                        scaleY = artworkScale
+                                    },
+                                artworkData = state.artworkData,
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(14.dp))
 
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(520.dp),
+                    .padding(bottom = 12.dp),
                 shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 tonalElevation = 0.dp,
@@ -530,7 +502,7 @@ fun NowPlayingScreen(
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(4.dp))
 
                     ExpressiveSeekBar(
                         positionMs = state.positionMs,
@@ -687,7 +659,6 @@ fun NowPlayingScreen(
                         ) {
                             song?.let { currentSong ->
                                 val isFavorite = preferences.toggleFavorite(currentSong.id)
-                                favorite = isFavorite
                                 scope.launch {
                                     favoriteComposition?.let { composition ->
                                         if (isFavorite) {

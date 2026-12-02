@@ -57,6 +57,7 @@ internal fun SonoraNavGraph(
         }
         composable(SonoraRoute.Settings.route) {
             SettingsScreen(
+                onBack = { navController.popBackStack() },
                 onCheckForUpdates = onCheckForUpdates,
             )
         }
@@ -89,7 +90,7 @@ internal fun SonoraNavGraph(
             arguments = listOf(navArgument("playlistId") { type = NavType.StringType }),
         ) { entry ->
             PlaylistDetailScreen(
-                playlistId = entry.arguments?.getString("playlistId").orEmpty(),
+                playlistId = Uri.decode(entry.arguments?.getString("playlistId").orEmpty()),
                 playerController = player,
                 onBack = { navController.popBackStack() },
                 onOpenNowPlaying = { navController.navigate(SonoraRoute.NowPlaying.route) },
@@ -103,6 +104,9 @@ internal fun SonoraNavGraph(
                 onBack = { navController.popBackStack() },
                 onOpenAlbum = { albumId ->
                     navController.navigate(SonoraRoute.Album.createRoute(albumId))
+                },
+                onOpenArtist = { artistId ->
+                    navController.navigate(SonoraRoute.Artist.createRoute(artistId))
                 },
                 onOpenLyrics = { navController.navigate(SonoraRoute.Lyrics.route) },
             )

@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Equalizer
@@ -45,7 +46,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -63,12 +63,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.sipun.sonora.R
 import com.sipun.sonora.domain.Song
 import com.sipun.sonora.ui.theme.accentGradientTint
 import kotlinx.coroutines.Dispatchers
@@ -112,6 +114,8 @@ internal fun QuickAction(
 
 @Composable
 internal fun MoreOptionsSheet(
+    playbackSpeed: Float = 1f,
+    sleepTimerRemainingMs: Long? = null,
     onDismiss: () -> Unit,
     onAlbum: () -> Unit,
     onArtist: () -> Unit,
@@ -139,19 +143,35 @@ internal fun MoreOptionsSheet(
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
             )
-            MoreOption(Icons.Default.Album, "Go to album", onAlbum)
-            MoreOption(Icons.Default.Person, "Go to artist", onArtist)
-            MoreOption(Icons.AutoMirrored.Filled.PlaylistAdd, "Add to playlist", onPlaylist)
-            MoreOption(Icons.Default.Notifications, "Set as ringtone", onRingtone)
-            MoreOption(Icons.Default.Timer, "Sleep timer", onSleepTimer)
-            MoreOption(Icons.Default.Speed, "Playback speed", onSpeed)
-            MoreOption(Icons.Default.Equalizer, "Equalizer", onEqualizer)
-            MoreOption(Icons.Default.Edit, "Edit metadata", onEditMetadata)
-            MoreOption(Icons.Default.Info, "Show song info", onInfo)
+            MoreOption(Icons.Default.Album, "Go to album", onClick = onAlbum)
+            MoreOption(Icons.Default.Person, "Go to artist", onClick = onArtist)
+            MoreOption(Icons.AutoMirrored.Filled.PlaylistAdd, "Add to playlist", onClick = onPlaylist)
+            MoreOption(Icons.Default.Notifications, "Set as ringtone", onClick = onRingtone)
+            MoreOption(
+                Icons.Default.Timer,
+                if (sleepTimerRemainingMs != null) {
+                    "Sleep timer (${formatPlaybackTime(sleepTimerRemainingMs)})"
+                } else {
+                    "Sleep timer"
+                },
+                onClick = onSleepTimer,
+            )
+            MoreOption(
+                Icons.Default.Speed,
+                if (playbackSpeed != 1f) {
+                    "Playback speed (${speedLabel(playbackSpeed)})"
+                } else {
+                    "Playback speed"
+                },
+                onClick = onSpeed,
+            )
+            MoreOption(Icons.Default.Equalizer, "Equalizer", onClick = onEqualizer)
+            MoreOption(Icons.Default.Edit, "Edit metadata", onClick = onEditMetadata)
+            MoreOption(Icons.Default.Info, "Show song info", onClick = onInfo)
             MoreOption(
                 Icons.Default.DeleteOutline,
                 "Remove from library",
-                onRemove,
+                onClick = onRemove,
                 destructive = true
             )
             Spacer(Modifier.height(12.dp))
@@ -193,6 +213,8 @@ internal fun QueueDialog(
     queue: List<Song>,
     currentIndex: Int,
     onSelect: (Song) -> Unit,
+    onRemove: (Int) -> Unit,
+    onClear: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     Dialog(
@@ -239,7 +261,7 @@ internal fun QueueDialog(
                             .heightIn(max = 480.dp)
                             .padding(horizontal = 12.dp),
                     ) {
-                        itemsIndexed(queue, key = { _, song -> song.id }) { index, song ->
+                        itemsIndexed(queue, key = { index, song -> "${song.id}_$index" }) { index, song ->
                             val isCurrent = index == currentIndex
                             Box(
                                 modifier = Modifier
@@ -253,7 +275,7 @@ internal fun QueueDialog(
                                         }
                                     )
                                     .clickable { onSelect(song) }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -301,6 +323,18 @@ internal fun QueueDialog(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
+
+                                    IconButton(
+                                        onClick = { onRemove(index) },
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "Remove from queue",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
                                 }
                             }
 
@@ -313,8 +347,16 @@ internal fun QueueDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = if (queue.isNotEmpty()) Arrangement.SpaceBetween else Arrangement.End,
                 ) {
+                    if (queue.isNotEmpty()) {
+                        TextButton(onClick = onClear) {
+                            Text(
+                                stringResource(R.string.action_clear_queue),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
                     TextButton(onClick = onDismiss) {
                         Text("Close")
                     }
@@ -322,36 +364,6 @@ internal fun QueueDialog(
             }
         }
     }
-}
-
-@Composable
-internal fun ArtistDialog(
-    artist: String,
-    songs: List<Song>,
-    onSelect: (Song) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(artist.ifBlank { "Unknown artist" }) },
-        text = {
-            if (songs.isEmpty()) {
-                Text("Artist view is based on the current playback queue.")
-            } else {
-                Column(Modifier.heightIn(max = 420.dp)) {
-                    songs.forEach { song ->
-                        TextButton(
-                            onClick = { onSelect(song) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-    )
 }
 
 @Composable
@@ -495,6 +507,7 @@ internal fun PlaybackSpeedDialog(
 
 @Composable
 internal fun SleepTimerDialog(
+    remainingMs: Long? = null,
     onSelect: (Int?) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -519,7 +532,18 @@ internal fun SleepTimerDialog(
                     .padding(24.dp)
             ) {
                 DialogTitle("Sleep timer")
-                Spacer(Modifier.height(20.dp))
+                if (remainingMs != null) {
+                    Text(
+                        "Stops in ${formatPlaybackTime(remainingMs)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp),
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     options.chunked(2).forEach { row ->
                         Row(

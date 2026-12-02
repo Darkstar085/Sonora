@@ -243,8 +243,12 @@ private fun SongCard(
 
 @Composable
 internal fun AlbumList(songs: List<Song>, openAlbum: (String) -> Unit) {
-    val albums = remember(songs) { songs.groupBy(Song::album) }
-    val sortedAlbums = remember(albums) { albums.keys.sorted() }
+    val albums = remember(songs) {
+        songs.groupBy { it.album.trim().lowercase() }
+    }
+    val sortedKeys = remember(albums) {
+        albums.keys.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { albums.getValue(it).first().album })
+    }
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -252,10 +256,13 @@ internal fun AlbumList(songs: List<Song>, openAlbum: (String) -> Unit) {
         contentPadding = PaddingValues(bottom = 132.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        items(sortedAlbums, key = { it }) { album ->
-            val tracks = albums.getValue(album)
+        items(sortedKeys, key = { it }) { albumKey ->
+            val tracks = albums.getValue(albumKey)
+            val albumTitle = tracks.first().album
+            val distinctArtists = tracks.map { it.artist.trim() }.distinctBy { it.lowercase() }
+            val artistLabel = if (distinctArtists.size > 1) "Various Artists" else tracks.first().artist
             Card(
-                onClick = { openAlbum(album) },
+                onClick = { openAlbum(albumTitle) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
             ) {
@@ -282,13 +289,13 @@ internal fun AlbumList(songs: List<Song>, openAlbum: (String) -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            album,
+                            albumTitle,
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            tracks.first().artist + " • " + songCountLabel(tracks.size),
+                            "$artistLabel • ${songCountLabel(tracks.size)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -303,8 +310,12 @@ internal fun AlbumList(songs: List<Song>, openAlbum: (String) -> Unit) {
 
 @Composable
 internal fun ArtistList(songs: List<Song>, openArtist: (String) -> Unit) {
-    val artists = remember(songs) { songs.groupBy(Song::artist) }
-    val sortedArtists = remember(artists) { artists.keys.sorted() }
+    val artists = remember(songs) {
+        songs.groupBy { it.artist.trim().lowercase() }
+    }
+    val sortedKeys = remember(artists) {
+        artists.keys.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { artists.getValue(it).first().artist })
+    }
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -312,10 +323,11 @@ internal fun ArtistList(songs: List<Song>, openArtist: (String) -> Unit) {
         contentPadding = PaddingValues(bottom = 132.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        items(sortedArtists, key = { it }) { artist ->
-            val tracks = artists.getValue(artist)
+        items(sortedKeys, key = { it }) { artistKey ->
+            val tracks = artists.getValue(artistKey)
+            val artistTitle = tracks.first().artist
             Card(
-                onClick = { openArtist(artist) },
+                onClick = { openArtist(artistTitle) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
             ) {
@@ -345,7 +357,7 @@ internal fun ArtistList(songs: List<Song>, openArtist: (String) -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            artist,
+                            artistTitle,
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

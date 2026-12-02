@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -33,8 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sipun.sonora.R
 import com.sipun.sonora.data.media.AndroidMusicRepository
 import com.sipun.sonora.domain.Song
 import com.sipun.sonora.feature.sorting.SongSortOption
@@ -61,6 +65,7 @@ fun AlbumDetailScreen(
     val playerState by playerController.state.collectAsStateWithLifecycle()
     val repository = remember(context, metadataRefreshVersion) { AndroidMusicRepository(context) }
     var songs by remember { mutableStateOf<List<Song>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
     val preferences =
         remember(context) { com.sipun.sonora.data.preferences.SonoraPreferences(context) }
     var sortOption by remember(albumName) {
@@ -68,8 +73,13 @@ fun AlbumDetailScreen(
     }
 
     LaunchedEffect(albumName, metadataRefreshVersion) {
-        repository.invalidateCache()
-        songs = repository.songs().filter { it.album.equals(albumName, ignoreCase = true) }
+        isLoading = true
+        try {
+            repository.invalidateCache()
+            songs = repository.songs().filter { it.album.trim().equals(albumName.trim(), ignoreCase = true) }
+        } finally {
+            isLoading = false
+        }
     }
 
     Scaffold(
@@ -82,7 +92,7 @@ fun AlbumDetailScreen(
             )
         },
     ) { padding ->
-        if (songs.isEmpty()) {
+        if (isLoading) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -90,6 +100,18 @@ fun AlbumDetailScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            }
+        } else if (songs.isEmpty()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    stringResource(R.string.album_empty),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         } else {
             val history = preferences.listeningHistoryIds()
@@ -128,8 +150,9 @@ fun AlbumDetailScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 14.dp),
                         )
+                        val distinctArtists = songs.map { it.artist.trim() }.distinctBy { it.lowercase() }
                         Text(
-                            first.artist,
+                            if (distinctArtists.size > 1) "Various Artists" else first.artist,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp),
                         )
@@ -176,8 +199,20 @@ fun AlbumDetailScreen(
                             Text(
                                 (index + 1).toString().padStart(2, '0'),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(34.dp),
+                                modifier = Modifier.width(30.dp),
                             )
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                            ) {
+                                SongArtworkImage(
+                                    song = song,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     song.title,
@@ -206,8 +241,10 @@ fun AlbumDetailScreen(
                                     showAlbum = false,
                                     showPlayNext = true,
                                     showAddToQueue = true,
+                                    showEditMetadata = true,
                                 ),
                                 onOpenArtist = onOpenArtist,
+                                onChanged = AndroidMusicRepository::notifyMetadataChanged,
                             )
                         }
                     }

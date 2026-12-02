@@ -9,14 +9,6 @@ sealed interface SonoraRoute {
         override val route = "home"
     }
 
-    data object Favorites : SonoraRoute {
-        override val route = "favorites"
-    }
-
-    data object Library : SonoraRoute {
-        override val route = "library"
-    }
-
     data object Settings : SonoraRoute {
         override val route = "settings"
     }
@@ -44,6 +36,3 @@ sealed interface SonoraRoute {
         fun createRoute(playlistId: String) = "playlist/" + Uri.encode(playlistId)
     }
 }
-
-val bottomNavigationRoutes =
-    listOf(SonoraRoute.Home, SonoraRoute.Favorites, SonoraRoute.Library, SonoraRoute.Settings)

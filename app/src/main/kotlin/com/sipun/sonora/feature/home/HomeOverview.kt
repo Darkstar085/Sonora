@@ -35,6 +35,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sipun.sonora.R
 import com.sipun.sonora.data.preferences.SonoraPreferences
 import com.sipun.sonora.domain.Song
@@ -65,23 +67,23 @@ internal fun Overview(
     open: () -> Unit,
     openAlbum: (String) -> Unit,
     openArtist: (String) -> Unit,
+    onNavigateToTab: (Int) -> Unit,
 ) {
-    val albums = songs.map(Song::album).distinct()
-    val artists = songs.map(Song::artist).distinct()
+    val albumCount = remember(songs) { songs.map { it.album.trim().lowercase() }.distinct().size }
+    val artistCount = remember(songs) { songs.map { it.artist.trim().lowercase() }.distinct().size }
     val recentlyAdded =
         remember(songs) { songs.sortedWith(compareByDescending<Song> { it.dateAddedSeconds }.thenByDescending { it.id }) }
     val songsById = remember(songs) { songs.associateBy(Song::id) }
-    val listeningHistory = remember(currentSongId, songs) {
-        preferences.listeningHistoryIds().mapNotNull(songsById::get).take(5)
+    val historyIds by preferences.listeningHistoryIdsFlow.collectAsStateWithLifecycle()
+    val listeningHistory = remember(historyIds, songsById) {
+        historyIds.mapNotNull(songsById::get).take(5)
     }
-    val libraryArtwork =
-        songsById[currentSongId] ?: recentlyAdded.firstOrNull() ?: songs.firstOrNull()
 
     val nowPlayingSong = playerState.currentSong
-    val showNowPlaying = nowPlayingSong != null
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Top),
     ) {
         item {
@@ -115,20 +117,23 @@ internal fun Overview(
                         songs.size,
                         Modifier.weight(1f),
                         Icons.Default.MusicNote,
+                        onClick = { onNavigateToTab(1) },
                     )
                     OverviewMetricDivider()
                     OverviewMetric(
                         stringResource(R.string.tab_albums),
-                        albums.size,
+                        albumCount,
                         Modifier.weight(1f),
                         Icons.Default.Album,
+                        onClick = { onNavigateToTab(2) },
                     )
                     OverviewMetricDivider()
                     OverviewMetric(
                         stringResource(R.string.tab_artists),
-                        artists.size,
+                        artistCount,
                         Modifier.weight(1f),
                         Icons.Default.Person,
+                        onClick = { onNavigateToTab(3) },
                     )
                     OverviewMetricDivider()
                     OverviewMetric(
@@ -136,6 +141,7 @@ internal fun Overview(
                         favoriteCount,
                         Modifier.weight(1f),
                         Icons.Default.Favorite,
+                        onClick = { onNavigateToTab(4) },
                     )
                     OverviewMetricDivider()
                     OverviewMetric(
@@ -143,6 +149,7 @@ internal fun Overview(
                         playlistCount,
                         Modifier.weight(1f),
                         Icons.AutoMirrored.Filled.PlaylistPlay,
+                        onClick = { onNavigateToTab(5) },
                     )
                 }
             }
@@ -264,6 +271,13 @@ internal fun Overview(
                             } else {
                                 preferences.lastPlayedPositionMs(song.id)
                             }
+                            val resumePositionMs = if (
+                                positionMs > 0L && (durationMs <= 0L || positionMs < durationMs - 2_000L)
+                            ) {
+                                positionMs
+                            } else {
+                                0L
+                            }
                             val progress = if (durationMs > 0L) {
                                 (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
                             } else {
@@ -271,7 +285,10 @@ internal fun Overview(
                             }
 
                             Card(
-                                onClick = { player.playQueue(songs, songs.indexOf(song)); open() },
+                                onClick = {
+                                    player.playQueue(songs, songs.indexOf(song), resumePositionMs)
+                                    open()
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                             ) {
@@ -327,7 +344,7 @@ internal fun Overview(
                                     }
                                     FilledIconButton(
                                         onClick = {
-                                            player.playQueue(songs, songs.indexOf(song))
+                                            player.playQueue(songs, songs.indexOf(song), resumePositionMs)
                                             open()
                                         },
                                         modifier = Modifier

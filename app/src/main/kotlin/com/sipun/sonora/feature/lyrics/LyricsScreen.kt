@@ -74,7 +74,6 @@ import com.sipun.sonora.ui.theme.InterFont
 import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.accentGradientTint
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,13 +85,6 @@ fun LyricsScreen(playerController: PlayerController, onBack: () -> Unit) {
     var lyrics by remember { mutableStateOf<Lyrics?>(null) }
     var loading by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(state.isPlaying) {
-        while (state.isPlaying) {
-            playerController.refresh()
-            delay(250)
-        }
-    }
 
     LaunchedEffect(state.currentSong?.id, retry) {
         val song = state.currentSong ?: return@LaunchedEffect
@@ -214,12 +206,19 @@ fun LyricsScreen(playerController: PlayerController, onBack: () -> Unit) {
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
 
-                currentLyrics == null || currentLyrics.lines.isEmpty() -> Box(
+                currentLyrics == null || currentLyrics.lines.isEmpty() -> Column(
                     Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    contentAlignment = Alignment.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
+                    Text(
+                        text = stringResource(R.string.lyrics_unavailable),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(14.dp))
                     Button(
                         onClick = { retry++ },
                         modifier = Modifier
