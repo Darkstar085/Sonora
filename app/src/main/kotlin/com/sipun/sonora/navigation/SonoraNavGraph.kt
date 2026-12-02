@@ -57,7 +57,6 @@ internal fun SonoraNavGraph(
         }
         composable(SonoraRoute.Settings.route) {
             SettingsScreen(
-                onBack = { navController.popBackStack() },
                 onCheckForUpdates = onCheckForUpdates,
             )
         }

@@ -1,4 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- App & Navigation -->
     <string name="app_name">Sonora</string>
     <string name="home_tagline">Your music, simply.</string>
     <string name="tab_overview">Overview</string>
@@ -7,137 +9,75 @@
     <string name="tab_artists">Artists</string>
     <string name="tab_favorites">Favorites</string>
     <string name="tab_playlists">Playlists</string>
-    <string name="action_close_search">Close search</string>
-    <string name="action_search_music">Search music</string>
-    <string name="action_settings">Settings</string>
-    <string name="home_permission_error">Sonora does not have permission to read your music.</string>
-    <string name="home_load_error">Unable to load your music library.</string>
-    <string name="home_load_title">Unable to load music</string>
-    <string name="home_no_music">No music found</string>
-    <string name="home_add_music">Add music to your device and try again.</string>
-    <string name="home_no_search_results">Nothing matches &quot;%1$s&quot;.</string>
-    <string name="song_count_one">1 song</string>
-    <string name="song_count_other">%1$d songs</string>
-    <string name="search_music">Search Music</string>
-    <string name="permission_title">Access your music</string>
-    <string name="permission_explanation">Sonora needs access to your audio files to find and play the music stored on your device.</string>
-    <string name="action_allow">Allow</string>
-    <string name="action_not_now">Not now</string>
-    <string name="permission_required_title">Music access is required</string>
-    <string name="permission_required_message">Allow Sonora to access your music library to load your songs.</string>
-    <string name="action_allow_access">Allow access</string>
-    <string name="settings_title">Settings</string>
-    <string name="settings_tagline">Make Sonora feel at home.</string>
-    <string name="settings_appearance">Appearance</string>
-    <string name="settings_theme">Theme</string>
-    <string name="settings_theme_light">Light</string>
-    <string name="settings_theme_dark">Dark</string>
-    <string name="settings_theme_device_default">Device default</string>
-    <string name="settings_dynamic_color">Dynamic color</string>
-    <string name="settings_dynamic_color_detail">Use colors from your wallpaper</string>
-    <string name="settings_palette_style">Palette style</string>
-    <string name="settings_custom_color">Custom colour</string>
-    <string name="settings_custom_color_detail">Pick a colour or adjust the hue</string>
-    <string name="settings_pure_black">Pure black</string>
-    <string name="settings_pure_black_detail">Use true black surfaces in dark mode (AMOLED)</string>
-    <string name="settings_permissions">Permissions</string>
-    <string name="settings_permission_music">Music access</string>
-    <string name="settings_permission_music_detail">Find and play music on your device.</string>
-    <string name="settings_permission_photos">Photo access</string>
-    <string name="settings_permission_photos_detail">Use photos for artwork.</string>
-    <string name="settings_permission_notifications">Notifications</string>
-    <string name="settings_permission_notifications_detail">Show playback and update notifications.</string>
-    <string name="settings_permission_media_edit">Artwork and metadata</string>
-    <string name="settings_permission_media_edit_detail">Edit artwork and song details.</string>
-    <string name="settings_permission_media_delete">Delete music</string>
-    <string name="settings_permission_media_delete_ondemand">Confirmation is required before removing a song.</string>
-    <string name="settings_permission_media_ondemand">Android asks for access when a media change is made.</string>
-    <string name="settings_permission_ringtone">Ringtone settings</string>
-    <string name="settings_permission_ringtone_detail">Set songs as your ringtone.</string>
-    <string name="settings_permission_install_updates">Install updates</string>
-    <string name="settings_permission_install_updates_detail">Install downloaded updates.</string>
-    <string name="settings_unrestricted_battery">Unrestricted battery usage</string>
-    <string name="settings_unrestricted_battery_detail">Keep playback running in the background.</string>
-    <string name="settings_permission_allowed">Allowed</string>
-    <string name="settings_permission_allow">Allow</string>
-    <string name="settings_permission_ondemand">On demand</string>
-    <string name="settings_resume_playback">Resume playback</string>
-    <string name="settings_resume_playback_detail">Continue from where you left off</string>
-    <string name="settings_gapless_playback">Gapless playback</string>
-    <string name="settings_gapless_playback_detail">Start the next track without a pause</string>
-    <string name="settings_gapless_playback_overridden">Overridden while crossfade is active</string>
-    <string name="settings_crossfade">Crossfade</string>
-    <string name="settings_crossfade_off">Off</string>
-    <string name="settings_crossfade_value">%1$d seconds</string>
-    <string name="settings_normalize_volume">Normalize volume</string>
-    <string name="settings_normalize_volume_detail">Use ReplayGain to keep track loudness consistent</string>
-    <string name="settings_keep_screen_awake">Keep screen awake</string>
-    <string name="settings_keep_screen_awake_detail">Keep screen turned on while music is playing</string>
-    <string name="settings_about">About</string>
-    <string name="about_sonora">Sonora</string>
-    <string name="about_sonora_detail">A simple local music player for Android.</string>
-    <string name="about_sonora_description">Your music, simply.</string>
-    <string name="about_made_with_prefix">Made with</string>
-    <string name="about_made_with_suffix">by Sipun</string>
-    <string name="about_version">Version %1$s</string>
-    <string name="action_create_playlist">Create playlist</string>
-    <string name="action_delete_playlist">Delete playlist</string>
-    <string name="delete_playlist_question">Delete playlist?</string>
-    <string name="delete_playlist_message">&quot;%1$s&quot; will be deleted. Songs on your device will not be removed.</string>
-    <string name="playlist_exists">A playlist with this name already exists.</string>
-    <string name="action_clear_queue">Clear queue</string>
-    <string name="album_empty">No songs in this album</string>
-    <string name="artist_empty">No songs by this artist</string>
-    <string name="action_cancel">Cancel</string>
-    <string name="action_close">Close</string>
-    <string name="action_remove">Remove</string>
-    <string name="action_create">Create</string>
-    <string name="action_ok">OK</string>
-    <string name="action_try_again">Try again</string>
-    <string name="more_options">More options</string>
-    <string name="play_next">Play next</string>
-    <string name="add_to_queue">Add to queue</string>
-    <string name="add_to_playlist">Add to playlist</string>
-    <string name="added">Added</string>
-    <string name="remove_from_favorites">Remove from favorites</string>
-    <string name="add_to_favorites">Add to favorites</string>
-    <string name="remove_from_playlist">Remove from playlist</string>
-    <string name="open_album">Open album</string>
-    <string name="open_artist">Open artist</string>
-    <string name="song_info">Song info</string>
-    <string name="your_playlists">Your playlists</string>
-    <string name="create_first_playlist">Create your first playlist</string>
-    <string name="build_collections">Build collections from your local music.</string>
-    <string name="new_playlist">New playlist</string>
-    <string name="playlist_name">Playlist name</string>
+
+    <!-- Home, Library & Search -->
     <string name="your_library">Your library</string>
     <string name="ready_to_play">Ready to play</string>
     <string name="play_all">Play all</string>
     <string name="recently_added">Recently added</string>
     <string name="continue_listening">Continue listening</string>
-    <string name="update_download_failed">Update download failed. Please try again.</string>
-    <string name="update_file_missing">Downloaded update is no longer available.</string>
-    <string name="update_permission_required">Allow Sonora to install updates, then try again.</string>
-    <string name="update_install_failed">Could not open the update installer.</string>
-    <string name="update_checking">Checking for updates</string>
-    <string name="update_checking_message">Checking GitHub for the latest Sonora release.</string>
-    <string name="update_check_failed">Couldn\'t check for updates</string>
-    <string name="update_check_failed_message">Sonora couldn\'t reach GitHub right now. Check your internet connection and try again.</string>
-    <string name="update_up_to_date">You\'re up to date</string>
-    <string name="update_latest_message">You\'re already running the latest version %1$s.</string>
+    <string name="search_music">Search Music</string>
+    <string name="action_search_music">Search music</string>
+    <string name="action_close_search">Close search</string>
+    <string name="home_no_music">No music found</string>
+    <string name="home_add_music">Add music to your device and try again.</string>
+    <string name="home_no_search_results">Nothing matches &quot;%1$s&quot;.</string>
+    <string name="home_load_title">Unable to load music</string>
+    <string name="home_load_error">Unable to load your music library.</string>
+    <string name="home_permission_error">Sonora does not have permission to read your music.</string>
+    <string name="song_count_one">1 song</string>
+    <string name="song_count_other">%1$d songs</string>
+    <string name="album_empty">No songs in this album</string>
+    <string name="artist_empty">No songs by this artist</string>
+
+    <!-- Permissions & Onboarding -->
+    <string name="permission_title">Access your music</string>
+    <string name="permission_explanation">Sonora needs access to your audio files to find and play the music stored on your device.</string>
+    <string name="permission_required_title">Music access is required</string>
+    <string name="permission_required_message">Allow Sonora to access your music library to load your songs.</string>
+    <string name="action_allow">Allow</string>
+    <string name="action_allow_access">Allow access</string>
+    <string name="action_not_now">Not now</string>
+
+    <!-- Playlists -->
+    <string name="your_playlists">Your playlists</string>
     <string name="playlist_count_one">1 playlist</string>
     <string name="playlist_count_other">%1$d playlists</string>
+    <string name="new_playlist">New playlist</string>
+    <string name="playlist_name">Playlist name</string>
+    <string name="create_first_playlist">Create your first playlist</string>
+    <string name="build_collections">Build collections from your local music.</string>
     <string name="create_playlist_to_save">Create a playlist to save this song.</string>
-    <string name="already_added">Already added</string>
-    <string name="action_add_to_playlist">Add to %1$s</string>
+    <string name="playlist_exists">A playlist with this name already exists.</string>
+    <string name="action_create_playlist">Create playlist</string>
     <string name="action_create_new_playlist">Create new playlist</string>
-    <string name="action_done">Done</string>
+    <string name="action_delete_playlist">Delete playlist</string>
+    <string name="delete_playlist_question">Delete playlist?</string>
+    <string name="delete_playlist_message">&quot;%1$s&quot; will be deleted. Songs on your device will not be removed.</string>
+    <string name="add_to_playlist">Add to playlist</string>
+    <string name="action_add_to_playlist">Add to %1$s</string>
+    <string name="remove_from_playlist">Remove from playlist</string>
+    <string name="added">Added</string>
+    <string name="already_added">Already added</string>
+
+    <!-- Song Actions, Queue & Lyrics -->
+    <string name="more_options">More options</string>
+    <string name="play_next">Play next</string>
+    <string name="add_to_queue">Add to queue</string>
+    <string name="action_clear_queue">Clear queue</string>
+    <string name="add_to_favorites">Add to favorites</string>
+    <string name="remove_from_favorites">Remove from favorites</string>
+    <string name="open_album">Open album</string>
+    <string name="open_artist">Open artist</string>
+    <string name="song_info">Song info</string>
     <string name="remove_from_library">Remove from library</string>
     <string name="remove_from_library_question">Remove from library?</string>
     <string name="remove_from_library_message">This will permanently remove the audio file from your device.</string>
     <string name="lyrics_title">Lyrics</string>
     <string name="lyrics_unavailable">Lyrics unavailable</string>
     <string name="lyrics_retry">Try again</string>
+
+    <!-- Metadata Editor -->
     <string name="edit_metadata">Edit metadata</string>
     <string name="metadata_title">Title</string>
     <string name="metadata_artist">Artist</string>
@@ -159,28 +99,78 @@
     <string name="metadata_remove_artwork">Remove artwork</string>
     <string name="metadata_save">Save changes</string>
     <string name="metadata_save_failed">Couldn\'t save metadata: %1$s</string>
-    <string name="widget_name_4x2">Sonora Music (4x2)</string>
-    <string name="widget_description_4x2">Material 3 music player widget with playback controls and track details.</string>
-    <string name="settings_excluded_folders">Excluded folders</string>
-    <string name="settings_excluded_folders_detail">Manage folders excluded from music library</string>
-    <string name="folder_no_discovered">No music folders discovered yet</string>
-    <string name="action_add_folder">Add folder...</string>
+
+    <!-- Settings: Hub & Navigation -->
+    <string name="action_settings">Settings</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_tagline">Make Sonora feel at home.</string>
     <string name="settings_hub_appearance_detail">Theme, colors, and dark mode</string>
     <string name="settings_hub_playback_title">Playback &amp; Audio</string>
     <string name="settings_hub_playback_detail">Crossfade, normalization, and screen</string>
     <string name="settings_hub_permissions_detail">Media, notifications, and system</string>
     <string name="settings_hub_about_detail">App info, updates, and project links</string>
+
+    <!-- Settings: Appearance -->
+    <string name="settings_appearance">Appearance</string>
     <string name="settings_section_appearance">APPEARANCE</string>
-    <string name="settings_section_playback">PLAYBACK</string>
-    <string name="settings_section_get_involved">GET INVOLVED</string>
     <string name="settings_theme_dark_short">Dark</string>
     <string name="settings_theme_light_short">Light</string>
     <string name="settings_theme_system_short">System</string>
+    <string name="settings_pure_black">Pure black</string>
+    <string name="settings_pure_black_detail">Use true black surfaces in dark mode (AMOLED)</string>
+    <string name="settings_dynamic_color">Dynamic color</string>
+    <string name="settings_dynamic_color_detail">Use colors from your wallpaper</string>
+    <string name="settings_palette_style">Palette style</string>
+    <string name="settings_custom_color">Custom colour</string>
+    <string name="settings_custom_color_detail">Pick a colour or adjust the hue</string>
+
+    <!-- Settings: Playback & Folders -->
+    <string name="settings_section_playback">PLAYBACK</string>
+    <string name="settings_resume_playback">Resume playback</string>
+    <string name="settings_resume_playback_detail">Continue from where you left off</string>
+    <string name="settings_gapless_playback">Gapless playback</string>
+    <string name="settings_gapless_playback_detail">Start the next track without a pause</string>
+    <string name="settings_gapless_playback_overridden">Overridden while crossfade is active</string>
+    <string name="settings_crossfade">Crossfade</string>
+    <string name="settings_crossfade_off">Off</string>
+    <string name="settings_crossfade_value">%1$d seconds</string>
     <string name="settings_normalization">Normalization</string>
     <string name="settings_normalization_detail">ReplayGain volume normalization</string>
+    <string name="settings_keep_screen_awake">Keep screen awake</string>
+    <string name="settings_keep_screen_awake_detail">Keep screen turned on while music is playing</string>
+    <string name="settings_excluded_folders">Excluded folders</string>
+    <string name="settings_excluded_folders_detail">Manage folders excluded from music library</string>
+    <string name="folder_no_discovered">No music folders discovered yet</string>
+    <string name="action_add_folder">Add folder&#8230;</string>
+
+    <!-- Settings: Permissions -->
+    <string name="settings_permissions">Permissions</string>
+    <string name="settings_permission_music">Music access</string>
+    <string name="settings_permission_music_detail">Find and play music on your device.</string>
+    <string name="settings_permission_notifications">Notifications</string>
+    <string name="settings_permission_notifications_detail">Show playback and update notifications.</string>
+    <string name="settings_permission_media_edit">Artwork and metadata</string>
+    <string name="settings_permission_media_edit_detail">Edit artwork and song details.</string>
+    <string name="settings_permission_media_ondemand">Android asks for access when a media change is made.</string>
+    <string name="settings_permission_ringtone">Ringtone settings</string>
+    <string name="settings_permission_ringtone_detail">Set songs as your ringtone.</string>
+    <string name="settings_permission_install_updates">Install updates</string>
+    <string name="settings_permission_install_updates_detail">Install downloaded updates.</string>
+    <string name="settings_unrestricted_battery">Unrestricted battery usage</string>
+    <string name="settings_unrestricted_battery_detail">Keep playback running in the background.</string>
+    <string name="settings_permission_allowed">Allowed</string>
+    <string name="settings_permission_allow">Allow</string>
+    <string name="settings_permission_ondemand">On demand</string>
+
+    <!-- Settings: About & Support -->
+    <string name="settings_about">About</string>
+    <string name="about_sonora_detail">A simple local music player for Android.</string>
+    <string name="about_made_with_prefix">Made with</string>
+    <string name="about_made_with_suffix">by Sipun</string>
     <string name="about_version_format">Version %1$s</string>
     <string name="about_check_updates">Check for updates</string>
     <string name="about_update_hint">Tap to check GitHub Releases for a newer build</string>
+    <string name="settings_section_get_involved">GET INVOLVED</string>
     <string name="about_source_title">Source</string>
     <string name="about_source_detail">View source code on GitHub</string>
     <string name="about_contact_title">Contact</string>
@@ -196,4 +186,30 @@
     <string name="about_support_kofi_detail">Buy me a coffee on Ko-fi</string>
     <string name="about_license_title">License</string>
     <string name="about_license_detail">Released under the MIT License • © 2026 Sonora</string>
+
+    <!-- App Updates -->
+    <string name="update_checking">Checking for updates</string>
+    <string name="update_checking_message">Checking GitHub for the latest Sonora release.</string>
+    <string name="update_check_failed">Couldn\'t check for updates</string>
+    <string name="update_check_failed_message">Sonora couldn\'t reach GitHub right now. Check your internet connection and try again.</string>
+    <string name="update_up_to_date">You\'re up to date</string>
+    <string name="update_latest_message">You\'re already running the latest version %1$s.</string>
+    <string name="update_download_failed">Update download failed. Please try again.</string>
+    <string name="update_file_missing">Downloaded update is no longer available.</string>
+    <string name="update_permission_required">Allow Sonora to install updates, then try again.</string>
+    <string name="update_install_failed">Could not open the update installer.</string>
+
+    <!-- Home Screen Widget -->
+    <string name="widget_name_4x2">Sonora Music (4x2)</string>
+    <string name="widget_description_4x2">Material 3 music player widget with playback controls and track details.</string>
+    <string name="widget_time_placeholder" translatable="false">0:00</string>
+
+    <!-- Common Actions -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_create">Create</string>
+    <string name="action_done">Done</string>
+    <string name="action_ok">OK</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_try_again">Try again</string>
 </resources>

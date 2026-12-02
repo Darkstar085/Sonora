@@ -531,6 +531,7 @@ class PlayerController(context: Context) {
             )
             .build()
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun updateState(queue: List<Song>? = null) {
         val mediaController = controller ?: return
         val currentItem = mediaController.currentMediaItem

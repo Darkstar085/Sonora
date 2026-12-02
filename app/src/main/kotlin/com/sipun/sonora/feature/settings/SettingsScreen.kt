@@ -78,7 +78,6 @@ private enum class SettingsCategory {
 
 @Composable
 fun SettingsScreen(
-    onBack: () -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -288,35 +287,30 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             if (category == null) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 12.dp, bottom = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SonoraBackButton(onClick = onBack)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            stringResource(R.string.settings_title),
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontFamily = BrushScriptFont,
-                                fontSize = 34.sp,
-                                lineHeight = 40.sp,
-                            ),
-                        )
-                        Text(
-                            stringResource(R.string.settings_tagline),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontFamily = BrushScriptFont,
-                                fontSize = 16.sp,
-                                lineHeight = 22.sp,
-                            ),
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
+                    Text(
+                        stringResource(R.string.settings_title),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontFamily = BrushScriptFont,
+                            fontSize = 34.sp,
+                            lineHeight = 40.sp,
+                        ),
+                    )
+                    Text(
+                        stringResource(R.string.settings_tagline),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontFamily = BrushScriptFont,
+                            fontSize = 16.sp,
+                            lineHeight = 22.sp,
+                        ),
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
 
                 SettingsGroupedCard {

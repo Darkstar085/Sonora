@@ -9,6 +9,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import com.beatofthedrum.alacdecoder.SonoraAlacRenderer
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class SonoraRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
     override fun buildAudioRenderers(
         context: Context,

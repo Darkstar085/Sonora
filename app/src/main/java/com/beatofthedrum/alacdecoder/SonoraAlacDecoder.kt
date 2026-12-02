@@ -6,6 +6,7 @@ import androidx.media3.decoder.SimpleDecoder
 import androidx.media3.decoder.SimpleDecoderOutputBuffer
 
 @Suppress("UNCHECKED_CAST")
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class SonoraAlacDecoder(
     internal val inputFormat: Format,
     numInputBuffers: Int,

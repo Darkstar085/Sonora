@@ -1,6 +1,7 @@
 package com.sipun.sonora.data.lyrics
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,7 +15,17 @@ class LyricsParserTest {
         assertEquals("First line", lyrics.lines[0].text)
         assertEquals(3_450L, lyrics.lines[1].startMs)
         assertEquals(62_500L, lyrics.lines[2].startMs)
-        assertEquals(true, lyrics.synced)
+        assertTrue(lyrics.synced)
+    }
+
+    @Test
+    fun parsesTimestampsWithoutFractionalSecondsAndStripsVoicePrefix() {
+        val lyrics = LyricsParser.parse(
+            "[01:05] v1: Verse one\n[01:10]v2:Verse two"
+        )
+        assertEquals(listOf(65_000L, 70_000L), lyrics.lines.mapNotNull(LyricsLine::startMs))
+        assertEquals(listOf("Verse one", "Verse two"), lyrics.lines.map(LyricsLine::text))
+        assertTrue(lyrics.synced)
     }
 
     @Test
@@ -72,6 +83,13 @@ class LyricsParserTest {
     fun parsesPlainLyrics() {
         val lyrics = LyricsParser.parse("First line\n\nSecond line")
         assertEquals(listOf("First line", "Second line"), lyrics.lines.map(LyricsLine::text))
-        assertEquals(false, lyrics.synced)
+        assertFalse(lyrics.synced)
+    }
+
+    @Test
+    fun returnsEmptyUnsyncedLyricsForBlankInput() {
+        val lyrics = LyricsParser.parse("   \n\n  ")
+        assertTrue(lyrics.lines.isEmpty())
+        assertFalse(lyrics.synced)
     }
 }

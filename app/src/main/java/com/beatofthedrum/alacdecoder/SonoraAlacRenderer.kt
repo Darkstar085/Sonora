@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DecoderAudioRenderer
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class SonoraAlacRenderer(
     eventHandler: Handler?,
     eventListener: AudioRendererEventListener?,

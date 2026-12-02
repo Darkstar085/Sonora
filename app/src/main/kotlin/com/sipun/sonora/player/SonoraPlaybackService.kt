@@ -25,6 +25,7 @@ import com.sipun.sonora.data.preferences.SonoraPreferences
 import kotlin.math.log10
 import kotlin.math.pow
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class SonoraPlaybackService : MediaSessionService() {
     private val preferences by lazy { SonoraPreferences(applicationContext) }
     private val transitionHandler = Handler(Looper.getMainLooper())
