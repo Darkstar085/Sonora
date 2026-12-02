@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -253,14 +254,14 @@ private fun LyricsCard(
 ) {
     val listState = rememberLazyListState()
     val density = LocalDensity.current
-    var active by remember(lyrics) { mutableIntStateOf(-1) }
-
-    LaunchedEffect(positionMs, lyrics) {
-        if (!lyrics.synced) return@LaunchedEffect
-        val index = lyrics.lines.indexOfLast {
-            (it.startMs ?: Long.MAX_VALUE) <= positionMs
+    val currentPositionMs by rememberUpdatedState(positionMs)
+    val active by remember(lyrics) {
+        derivedStateOf {
+            if (!lyrics.synced) -1
+            else lyrics.lines.indexOfLast {
+                (it.startMs ?: Long.MAX_VALUE) <= currentPositionMs
+            }
         }
-        if (index != active) active = index
     }
 
     LaunchedEffect(active) {

@@ -32,6 +32,7 @@ class PlayerController(context: Context) {
     private val artworkLoader = ArtworkLoader(appContext)
     private val artworkScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var artworkJob: Job? = null
+    private var playExternalJob: Job? = null
     private var positionUpdateJob: Job? = null
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
@@ -94,7 +95,8 @@ class PlayerController(context: Context) {
             return
         }
 
-        artworkScope.launch {
+        playExternalJob?.cancel()
+        playExternalJob = artworkScope.launch {
             val metadata = withContext(Dispatchers.IO) {
                 val retriever = MediaMetadataRetriever()
                 try {
@@ -200,7 +202,8 @@ class PlayerController(context: Context) {
                     } else {
                         0L
                     }
-                    artworkScope.launch {
+                    playExternalJob?.cancel()
+        playExternalJob = artworkScope.launch {
                         if (mediaController.currentMediaItem != null) return@launch
                         setQueueStartingWithSong(mediaController, song, position)
                         mediaController.prepare()
@@ -273,6 +276,7 @@ class PlayerController(context: Context) {
 
     fun release() {
         artworkJob?.cancel()
+        playExternalJob?.cancel()
         positionUpdateJob?.cancel()
         artworkScope.cancel()
         controller?.removeListener(listener)
@@ -311,19 +315,23 @@ class PlayerController(context: Context) {
         )
 
         _state.value.currentSong?.let { song ->
-            preferences.saveLastPlayed(
-                song = song,
-                positionMs = position,
-                durationMs = duration,
-                isPlaying = isPlaying,
-                shuffleEnabled = mediaController.shuffleModeEnabled,
-                repeatMode = when (mediaController.repeatMode) {
-                    Player.REPEAT_MODE_ONE -> 2
-                    Player.REPEAT_MODE_ALL -> 1
-                    else -> 0
-                },
-            )
-            com.sipun.sonora.widget.SonoraWidgetProvider.updateAllWidgets(appContext)
+            val shuffleEnabled = mediaController.shuffleModeEnabled
+            val repeatMode = when (mediaController.repeatMode) {
+                Player.REPEAT_MODE_ONE -> 2
+                Player.REPEAT_MODE_ALL -> 1
+                else -> 0
+            }
+            artworkScope.launch(Dispatchers.IO) {
+                preferences.saveLastPlayed(
+                    song = song,
+                    positionMs = position,
+                    durationMs = duration,
+                    isPlaying = isPlaying,
+                    shuffleEnabled = shuffleEnabled,
+                    repeatMode = repeatMode,
+                )
+                com.sipun.sonora.widget.SonoraWidgetProvider.updateAllWidgets(appContext)
+            }
         }
     }
 
@@ -337,7 +345,8 @@ class PlayerController(context: Context) {
 
         val song = preferences.lastPlayed() ?: return
         restoredLastPlayed = true
-        artworkScope.launch {
+        playExternalJob?.cancel()
+        playExternalJob = artworkScope.launch {
             if (mediaController.currentMediaItem != null) return@launch
             setQueueStartingWithSong(
                 mediaController,

@@ -207,8 +207,8 @@ fun NowPlayingScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        while (isActive) {
+    LaunchedEffect(state.isPlaying) {
+        while (state.isPlaying) {
             playerController.refresh()
             delay(500)
         }

@@ -12,6 +12,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
 import org.jaudiotagger.kt.AudioTagger
@@ -33,8 +35,13 @@ class AndroidMusicRepository : MusicRepository {
         this.context = null
     }
 
+    private val songsMutex = Mutex()
+
     @Volatile
     private var cachedSongs: List<Song>? = null
+
+    @Volatile
+    private var cacheGeneration: Long = 0L
 
     companion object {
         private val _refreshVersion = MutableStateFlow(0L)
@@ -50,12 +57,19 @@ class AndroidMusicRepository : MusicRepository {
 
     override suspend fun songs(): List<Song> {
         cachedSongs?.let { return it }
-        return withContext(Dispatchers.IO) {
-            cachedSongs ?: querySongs().also { cachedSongs = it }
+        return songsMutex.withLock {
+            cachedSongs?.let { return@withLock it }
+            val generation = cacheGeneration
+            val queried = withContext(Dispatchers.IO) { querySongs() }
+            if (cacheGeneration == generation) {
+                cachedSongs = queried
+            }
+            queried
         }
     }
 
     fun invalidateCache() {
+        cacheGeneration += 1L
         cachedSongs = null
     }
 

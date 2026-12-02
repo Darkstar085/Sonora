@@ -30,7 +30,9 @@ internal class LyricsRepository(context: Context) {
             .joinToString("|") { it.trim().lowercase(Locale.ROOT) }
 
         cache.get(key)?.takeIf { it.lines.isNotEmpty() }?.let { cached ->
-            refreshInBackground(key, song)
+            if (cache.isStale(key, CACHE_TTL_MS)) {
+                refreshInBackground(key, song)
+            }
             return@withContext cached
         }
 
@@ -197,4 +199,7 @@ internal class LyricsRepository(context: Context) {
         }
     }
 
+    private companion object {
+        private const val CACHE_TTL_MS = 24L * 60L * 60L * 1000L
+    }
 }

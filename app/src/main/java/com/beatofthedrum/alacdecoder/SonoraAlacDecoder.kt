@@ -18,6 +18,7 @@ internal class SonoraAlacDecoder(
     private val channelCount = inputFormat.channelCount
     private val decoderFile: AlacFile
     private val pcmSamples: IntArray
+    private var encodedScratch = ByteArray(0)
 
     init {
         require(bitDepth == 16 || bitDepth == 24) { "Unsupported ALAC bit depth: $bitDepth" }
@@ -52,8 +53,13 @@ internal class SonoraAlacDecoder(
         val source =
             inputBuffer.data ?: return SonoraAlacDecoderException("Missing ALAC packet data")
         return try {
-            val encoded = ByteArray(source.remaining() + READ_PADDING)
-            source.get(encoded, 0, encoded.size - READ_PADDING)
+            val needed = source.remaining() + READ_PADDING
+            if (encodedScratch.size < needed) {
+                encodedScratch = ByteArray(needed)
+            }
+            val encoded = encodedScratch
+            source.get(encoded, 0, needed - READ_PADDING)
+            encoded.fill(0, needed - READ_PADDING, needed)
             val outputBytes = AlacDecodeUtils.decode_frame(decoderFile, encoded, pcmSamples, 0)
             if (outputBytes <= 0) return SonoraAlacDecoderException("ALAC decoder returned an empty frame")
             outputBuffer.init(inputBuffer.timeUs, outputBytes)
