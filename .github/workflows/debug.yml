@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: sonora-debug
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   debug:
-    name: Build and send debug APK
+    name: Build debug APK
     runs-on: ubuntu-latest
 
     steps:
@@ -38,9 +38,6 @@ jobs:
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest
 
-      - name: Install Telegram uploader
-        run: python3 -m pip install --disable-pip-version-check "Telethon==1.45.0"
-
       - name: Build debug APK
         run: python3 .github/scripts/debug.py build
 
@@ -49,10 +46,9 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
         run: python3 .github/scripts/debug.py package
 
-      - name: Send debug APK to Telegram
+      - name: Publish debug pre-release
         env:
-          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
-          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python3 .github/scripts/debug.py telegram
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: python3 .github/scripts/debug.py release

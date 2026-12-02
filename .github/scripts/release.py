@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import hashlib
+import html
 import json
 import os
 import re
@@ -216,84 +217,88 @@ def release():
     print(f"GitHub release {tag} created with update manifest.")
 
 
-def multipart(fields, file_field, filename, content, content_type):
-    boundary = b"----------------speedindicatorrelease"
-    chunks = []
-    for key, value in fields.items():
-        chunks.extend(
-            [
-                b"--" + boundary + b"\r\n",
-                f'Content-Disposition: form-data; name="{key}"\r\n\r\n'.encode(),
-                str(value).encode(),
-                b"\r\n",
-            ]
-        )
-    chunks.extend(
-        [
-            b"--" + boundary + b"\r\n",
-            (
-                f'Content-Disposition: form-data; name="{file_field}"; '
-                f'filename="{filename}"\r\n'
-            ).encode(),
-            f"Content-Type: {content_type}\r\n\r\n".encode(),
-            content,
-            b"\r\n--" + boundary + b"--\r\n",
-        ]
-    )
-    return b"".join(chunks), f"multipart/form-data; boundary={boundary.decode()}"
+def notify():
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        print("Skipping Telegram notification (TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set).")
+        return
 
-
-def telegram():
     version, tag, _ = version_info()
-    token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    chat_id = os.environ.get("RELEASE_CHAT_ID")
-    if not token:
-        raise SystemExit("TELEGRAM_BOT_TOKEN is missing.")
-    if not chat_id:
-        raise SystemExit("RELEASE_CHAT_ID is missing.")
+    repo = os.environ["GITHUB_REPOSITORY"]
+    tags = [item for item in previous_tags() if item != tag]
+    prev_version = tags[0].lstrip("v") if tags else ""
+    version_line = (
+        f"<code>{html.escape(prev_version)}</code> ➜ <code>{html.escape(version)}</code>"
+        if prev_version
+        else f"<code>{html.escape(version)}</code>"
+    )
+
+    notes_path = Path("RELEASE_NOTES.md")
+    bullets = []
+    skip_prefixes = ("prepare sonora", "update apk download badge", "commit generated download json")
+    if notes_path.is_file():
+        for line in notes_path.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if stripped.startswith("- "):
+                item = stripped[2:].strip()
+                if item.lower().startswith(skip_prefixes):
+                    continue
+                bullets.append(f"• {html.escape(item)}")
+
+    max_bullets = 8
+    if len(bullets) > max_bullets:
+        extra = len(bullets) - max_bullets
+        bullets = bullets[:max_bullets] + [f"• <i>…and {extra} more improvements</i>"]
+
+    whats_new = "\n".join(bullets) if bullets else "• Bug fixes and performance improvements"
 
     target = apk_path()
-    if not target.is_file() or not os.access(target, os.R_OK):
-        raise SystemExit(f"Release APK is unavailable or unreadable: {target}")
-
-    tags = [item for item in previous_tags() if item != tag]
-    previous = tags[0] if tags else ""
-    version_line = (
-        f"🚀 Version: {previous[1:]} → {version}" if previous
-        else f"🚀 Version: {version}"
-    )
-    release_url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/tag/{tag}"
-    caption = (
-        "🎵 Sonora music player for Android\n"
-        f"{version_line}\n\n"
-        f'Changelog: <a href="{release_url}">Open</a>'
+    size_line = (
+        f"\n📦 <b>APK Size:</b> <code>{target.stat().st_size / (1024 * 1024):.1f} MB</code>"
+        if target.is_file()
+        else ""
     )
 
-    body, content_type = multipart(
+    message = (
+        "🎵 <b>Sonora Update Available!</b>\n\n"
+        "<i>A new version of Sonora is ready to download.</i>\n\n"
+        f"🚀 <b>Version:</b> {version_line}"
+        f"{size_line}\n\n"
+        "📝 <b>What's New</b>\n"
+        f"{whats_new}"
+    )
+
+    payload = json.dumps(
         {
             "chat_id": chat_id,
-            "caption": caption,
+            "text": message,
             "parse_mode": "HTML",
-        },
-        "document",
-        target.name,
-        target.read_bytes(),
-        "application/vnd.android.package-archive",
-    )
+            "disable_web_page_preview": True,
+            "reply_markup": {
+                "inline_keyboard": [
+                    [
+                        {
+                            "text": f"⬇️ Download v{version}",
+                            "url": f"https://github.com/{repo}/releases/tag/{tag}",
+                        }
+                    ]
+                ]
+            },
+        }
+    ).encode("utf-8")
 
-    print(f"Sending release APK through Telegram Bot API: {target}")
-    print(f"Release APK size: {target.stat().st_size} bytes")
     req = request.Request(
-        f"https://api.telegram.org/bot{token}/sendDocument",
-        data=body,
-        headers={"Content-Type": content_type},
+        f"https://api.telegram.org/bot{token}/sendMessage",
+        data=payload,
+        headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with request.urlopen(req, timeout=900) as response:
-        result = response.read().decode("utf-8")
-    if '"ok":true' not in result.replace(" ", "").lower():
-        raise RuntimeError(f"Telegram API upload failed: {result}")
-    print("Release APK sent successfully.")
+    with request.urlopen(req, timeout=20) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+        if not body.get("ok"):
+            raise SystemExit(f"Telegram API error: {body}")
+    print("Telegram update notification sent.")
 
 
 def main():
@@ -310,11 +315,11 @@ def main():
         manifest()
     elif stage == "release":
         release()
-    elif stage == "telegram":
-        telegram()
+    elif stage == "notify":
+        notify()
     else:
         raise SystemExit(
-            "Usage: release.py {validate|build|verify|notes|manifest|release|telegram} [version]"
+            "Usage: release.py {validate|build|verify|notes|manifest|release|notify} [version]"
         )
 
 
