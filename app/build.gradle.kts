@@ -15,7 +15,7 @@ val signingProperties = Properties().apply {
 
 android {
     namespace = "com.sipun.sonora"
-    compileSdk { version = release(37) }
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "com.sipun.sonora"
         minSdk = 29
