@@ -73,8 +73,6 @@ class MainActivity : ComponentActivity() {
                     }
                 )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    add(Manifest.permission.READ_MEDIA_IMAGES)
-                    add(Manifest.permission.READ_MEDIA_VIDEO)
                     add(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
