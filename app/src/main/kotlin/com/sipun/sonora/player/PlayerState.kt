@@ -14,6 +14,8 @@ data class PlayerState(
     val hasNext: Boolean = false,
     val shuffleEnabled: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.OFF,
+    val playbackSpeed: Float = 1f,
+    val sleepTimerRemainingMs: Long? = null,
     val audioBitrate: Int = 0,
     val audioSampleRate: Int = 0,
     val audioChannelCount: Int = 0,

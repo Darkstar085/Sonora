@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -13,6 +14,7 @@ import androidx.media3.session.SessionToken
 import com.sipun.sonora.data.media.AndroidMusicRepository
 import com.sipun.sonora.data.preferences.SonoraPreferences
 import com.sipun.sonora.domain.Song
+import com.sipun.sonora.widget.SonoraWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,10 +36,16 @@ class PlayerController(context: Context) {
     private var artworkJob: Job? = null
     private var playExternalJob: Job? = null
     private var positionUpdateJob: Job? = null
-    private val _state = MutableStateFlow(PlayerState())
+    private var sleepTimerJob: Job? = null
+    private var widgetUpdateJob: Job? = null
+    private var lastPersistedElapsedMs = 0L
+    private var lastWidgetUpdateElapsedMs = 0L
+    private val _state = MutableStateFlow(
+        PlayerState(playbackSpeed = preferences.playbackSpeed()),
+    )
     val state: StateFlow<PlayerState> = _state.asStateFlow()
     private var controller: MediaController? = null
-    private var pendingQueue: Pair<List<Song>, Int>? = null
+    private var pendingQueue: Triple<List<Song>, Int, Long>? = null
     private var pendingQueueShuffled = false
     private var pendingExternalUri: Uri? = null
     private var restoredLastPlayed = false
@@ -67,14 +75,18 @@ class PlayerController(context: Context) {
                 runCatching { controllerFuture.get() }.onSuccess { mediaController ->
                     controller = mediaController
                     mediaController.addListener(listener)
+                    val savedSpeed = preferences.playbackSpeed()
+                    if (savedSpeed != 1f) {
+                        mediaController.setPlaybackSpeed(savedSpeed)
+                    }
                     restoreLastPlayedIfNeeded()
-                    pendingQueue?.let { (songs, index) ->
+                    pendingQueue?.let { (songs, index, startPos) ->
                         pendingQueue = null
                         if (pendingQueueShuffled) {
                             pendingQueueShuffled = false
                             playQueueShuffled(songs)
                         } else {
-                            playQueue(songs, index)
+                            playQueue(songs, index, startPos)
                         }
                     }
                     pendingExternalUri?.let { uri ->
@@ -133,20 +145,25 @@ class PlayerController(context: Context) {
             mediaController.prepare()
             mediaController.play()
             loadCurrentArtwork()
-            updateState()
+            updateState(if (queueIndex >= 0) librarySongs else null)
         }
     }
 
-    fun playQueue(songs: List<Song>, startIndex: Int = 0) {
+    fun playQueue(songs: List<Song>, startIndex: Int = 0, startPositionMs: Long = C.TIME_UNSET) {
         if (songs.isEmpty()) return
         val mediaController = controller ?: run {
-            pendingQueue = songs to startIndex
+            pendingQueue = Triple(songs, startIndex, startPositionMs)
             return
+        }
+        val clampedPosition = if (startPositionMs == C.TIME_UNSET) {
+            C.TIME_UNSET
+        } else {
+            startPositionMs.coerceAtLeast(0L)
         }
         mediaController.setMediaItems(
             songs.map(::toMediaItem),
             startIndex.coerceIn(0, songs.lastIndex),
-            C.TIME_UNSET,
+            clampedPosition,
         )
         mediaController.prepare()
         mediaController.play()
@@ -157,7 +174,7 @@ class PlayerController(context: Context) {
     fun playQueueShuffled(songs: List<Song>) {
         if (songs.isEmpty()) return
         val mediaController = controller ?: run {
-            pendingQueue = songs to 0
+            pendingQueue = Triple(songs, 0, C.TIME_UNSET)
             pendingQueueShuffled = true
             return
         }
@@ -178,15 +195,57 @@ class PlayerController(context: Context) {
             val item = toMediaItem(song)
             val insertIndex = (mediaController.currentMediaItemIndex + 1).coerceAtLeast(0)
             mediaController.addMediaItem(insertIndex, item)
-            updateState()
+            val currentQueue = _state.value.queue.toMutableList()
+            if (currentQueue.isNotEmpty()) {
+                currentQueue.add(insertIndex.coerceAtMost(currentQueue.size), song)
+                updateState(currentQueue)
+            } else {
+                updateState()
+            }
         }
     }
 
     fun addToQueue(song: Song) {
         controller?.let { mediaController ->
             mediaController.addMediaItem(toMediaItem(song))
+            val currentQueue = _state.value.queue
+            if (currentQueue.isNotEmpty()) {
+                updateState(currentQueue + song)
+            } else {
+                updateState()
+            }
+        }
+    }
+
+    fun removeFromQueue(index: Int) {
+        val mediaController = controller ?: return
+        if (index !in 0 until mediaController.mediaItemCount) return
+        mediaController.removeMediaItem(index)
+        val currentQueue = _state.value.queue.toMutableList()
+        if (index in currentQueue.indices) {
+            currentQueue.removeAt(index)
+            updateState(currentQueue)
+        } else {
             updateState()
         }
+    }
+
+    fun clearQueue() {
+        val mediaController = controller ?: return
+        mediaController.clearMediaItems()
+        mediaController.stop()
+        _state.value = _state.value.copy(
+            currentSong = null,
+            artworkData = null,
+            isPlaying = false,
+            positionMs = 0L,
+            durationMs = 0L,
+            queue = emptyList(),
+            queueIndex = -1,
+            hasPrevious = false,
+            hasNext = false,
+        )
+        scheduleWidgetUpdate(force = true)
     }
 
     fun togglePlayPause() {
@@ -203,7 +262,7 @@ class PlayerController(context: Context) {
                         0L
                     }
                     playExternalJob?.cancel()
-        playExternalJob = artworkScope.launch {
+                    playExternalJob = artworkScope.launch {
                         if (mediaController.currentMediaItem != null) return@launch
                         setQueueStartingWithSong(mediaController, song, position)
                         mediaController.prepare()
@@ -214,6 +273,11 @@ class PlayerController(context: Context) {
                 }
             }
         }
+        updateState()
+    }
+
+    fun pause() {
+        controller?.pause()
         updateState()
     }
 
@@ -241,9 +305,36 @@ class PlayerController(context: Context) {
     }
 
     fun setPlaybackSpeed(speed: Float) {
-        controller?.setPlaybackSpeed(speed)
+        val clamped = speed.coerceIn(0.25f, 3.0f)
+        preferences.setPlaybackSpeed(clamped)
+        controller?.setPlaybackSpeed(clamped)
         updateState()
     }
+
+    fun startSleepTimer(minutes: Int?) {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        if (minutes == null || minutes <= 0) {
+            _state.value = _state.value.copy(sleepTimerRemainingMs = null)
+            return
+        }
+        val endElapsed = SystemClock.elapsedRealtime() + minutes * 60_000L
+        _state.value = _state.value.copy(sleepTimerRemainingMs = minutes * 60_000L)
+        sleepTimerJob = artworkScope.launch {
+            while (true) {
+                val remaining = (endElapsed - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                _state.value = _state.value.copy(sleepTimerRemainingMs = remaining)
+                if (remaining == 0L) {
+                    pause()
+                    _state.value = _state.value.copy(sleepTimerRemainingMs = null)
+                    break
+                }
+                delay(1_000L)
+            }
+        }
+    }
+
+    fun cancelSleepTimer() = startSleepTimer(null)
 
     fun cycleRepeat() {
         controller?.let {
@@ -278,6 +369,8 @@ class PlayerController(context: Context) {
         artworkJob?.cancel()
         playExternalJob?.cancel()
         positionUpdateJob?.cancel()
+        sleepTimerJob?.cancel()
+        widgetUpdateJob?.cancel()
         artworkScope.cancel()
         controller?.removeListener(listener)
         MediaController.releaseFuture(controllerFuture)
@@ -314,24 +407,34 @@ class PlayerController(context: Context) {
             durationMs = duration,
         )
 
-        _state.value.currentSong?.let { song ->
-            val shuffleEnabled = mediaController.shuffleModeEnabled
-            val repeatMode = when (mediaController.repeatMode) {
-                Player.REPEAT_MODE_ONE -> 2
-                Player.REPEAT_MODE_ALL -> 1
-                else -> 0
-            }
+        val now = SystemClock.elapsedRealtime()
+        val song = _state.value.currentSong ?: return
+
+        if (now - lastPersistedElapsedMs >= POSITION_SAVE_INTERVAL_MS) {
+            lastPersistedElapsedMs = now
             artworkScope.launch(Dispatchers.IO) {
-                preferences.saveLastPlayed(
-                    song = song,
+                preferences.savePlaybackPosition(
+                    songId = song.id,
                     positionMs = position,
                     durationMs = duration,
                     isPlaying = isPlaying,
-                    shuffleEnabled = shuffleEnabled,
-                    repeatMode = repeatMode,
                 )
-                com.sipun.sonora.widget.SonoraWidgetProvider.updateAllWidgets(appContext)
             }
+        }
+
+        if (now - lastWidgetUpdateElapsedMs >= WIDGET_UPDATE_INTERVAL_MS) {
+            scheduleWidgetUpdate(force = false)
+        }
+    }
+
+    private fun scheduleWidgetUpdate(force: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now - lastWidgetUpdateElapsedMs < WIDGET_UPDATE_INTERVAL_MS) return
+        if (widgetUpdateJob?.isActive == true && !force) return
+        lastWidgetUpdateElapsedMs = now
+        widgetUpdateJob?.cancel()
+        widgetUpdateJob = artworkScope.launch(Dispatchers.IO) {
+            SonoraWidgetProvider.updateAllWidgets(appContext)
         }
     }
 
@@ -446,6 +549,7 @@ class PlayerController(context: Context) {
             Player.REPEAT_MODE_ALL -> 1
             else -> 0
         }
+        val playbackSpeed = mediaController.playbackParameters.speed
 
         val audioFormat = mediaController.currentTracks.groups
             .firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
@@ -459,17 +563,20 @@ class PlayerController(context: Context) {
             ?.get(5)?.toInt()?.and(0xff)
             ?.takeIf { it == 16 || it == 24 || it == 32 } ?: 0
 
-        currentSong?.let {
-            preferences.saveLastPlayed(
-                song = it,
-                positionMs = position,
-                durationMs = duration,
-                isPlaying = isPlaying,
-                shuffleEnabled = shuffleEnabled,
-                repeatMode = repeatModeInt,
-            )
+        currentSong?.let { song ->
+            lastPersistedElapsedMs = SystemClock.elapsedRealtime()
+            artworkScope.launch(Dispatchers.IO) {
+                preferences.saveLastPlayed(
+                    song = song,
+                    positionMs = position,
+                    durationMs = duration,
+                    isPlaying = isPlaying,
+                    shuffleEnabled = shuffleEnabled,
+                    repeatMode = repeatModeInt,
+                )
+            }
         }
-        _state.value = PlayerState(
+        _state.value = _state.value.copy(
             currentSong = currentSong,
             artworkData = _state.value.artworkData,
             isPlaying = isPlaying,
@@ -485,13 +592,14 @@ class PlayerController(context: Context) {
                 1 -> RepeatMode.ALL
                 else -> RepeatMode.OFF
             },
+            playbackSpeed = playbackSpeed,
             audioBitrate = audioBitrate,
             audioSampleRate = audioSampleRate,
             audioChannelCount = audioChannelCount,
             audioBitDepth = audioBitDepth,
             audioMimeType = audioFormat?.sampleMimeType,
         )
-        com.sipun.sonora.widget.SonoraWidgetProvider.updateAllWidgets(appContext)
+        scheduleWidgetUpdate(force = true)
     }
 
     private fun MediaItem.toSong(): Song {
@@ -509,5 +617,8 @@ class PlayerController(context: Context) {
         )
     }
 
-    private companion object
+    private companion object {
+        const val POSITION_SAVE_INTERVAL_MS = 5_000L
+        const val WIDGET_UPDATE_INTERVAL_MS = 1_000L
+    }
 }

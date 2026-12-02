@@ -78,7 +78,6 @@ class SonoraPlaybackService : MediaSessionService() {
     private val normalizationVolumes = mutableMapOf<ExoPlayer, Float>()
     private val normalizationEffects = mutableMapOf<ExoPlayer, LoudnessEnhancer?>()
     private val normalizationMetadata = mutableMapOf<ExoPlayer, Metadata>()
-    private var externalPlaybackActive = false
 
     override fun onCreate() {
         super.onCreate()
@@ -124,26 +123,6 @@ class SonoraPlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
         mediaSession
 
-    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
-        if (externalPlaybackActive) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            return
-        }
-        super.onUpdateNotification(session, startInForegroundRequired)
-    }
-
-    private fun beginExternalPlayback() {
-        if (externalPlaybackActive) return
-        externalPlaybackActive = true
-        triggerNotificationUpdate()
-    }
-
-    private fun endExternalPlayback() {
-        if (!externalPlaybackActive) return
-        externalPlaybackActive = false
-        triggerNotificationUpdate()
-    }
-
     override fun onDestroy() {
         unregisterReceiver(audioBecomingNoisyReceiver)
         transitionHandler.removeCallbacks(transitionRunnable)
@@ -167,6 +146,16 @@ class SonoraPlaybackService : MediaSessionService() {
             .build()
 
     private val serviceListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (!isPlaying && crossfadePlayer != null) {
+                cancelCrossfade()
+            }
+            if (isPlaying) {
+                transitionHandler.removeCallbacks(transitionRunnable)
+                transitionHandler.post(transitionRunnable)
+            }
+        }
+
         override fun onMediaItemTransition(
             mediaItem: androidx.media3.common.MediaItem?,
             reason: Int,
@@ -195,7 +184,6 @@ class SonoraPlaybackService : MediaSessionService() {
             }
             if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
                 cancelCrossfade()
-                endExternalPlayback()
             }
             if (!playWhenReady &&
                 reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM &&
@@ -223,9 +211,6 @@ class SonoraPlaybackService : MediaSessionService() {
         override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
             if (playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS) {
                 cancelCrossfade()
-                endExternalPlayback()
-            } else if (playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE) {
-                endExternalPlayback()
             }
         }
 
@@ -250,30 +235,40 @@ class SonoraPlaybackService : MediaSessionService() {
     private val transitionRunnable = object : Runnable {
         override fun run() {
             val active = activePlayer
+            var delayMs = IDLE_TICK_MS
 
             if (active != null) {
                 val crossfadeMs = preferences.crossfadeSeconds() * 1_000L
                 active.pauseAtEndOfMediaItems = crossfadeMs == 0L && !preferences.gaplessPlayback()
 
+                val normalizeEnabled = preferences.normalizeVolume()
+                val metadata = normalizationMetadata[active]
+                if (normalizeEnabled && metadata != null) {
+                    applyNormalization(active, metadata)
+                } else if (!normalizeEnabled) {
+                    clearNormalization(active)
+                }
+
                 if (crossfadePlayer != null) {
                     updateCrossfade(active)
-                } else if (crossfadeMs > 0L) {
-                    maybePrepareCrossfade(active, crossfadeMs)
-                } else {
-                    normalizationMetadata[active]?.let { metadata ->
-                        if (preferences.normalizeVolume()) applyNormalization(active, metadata)
+                    delayMs = TRANSITION_TICK_MS
+                } else if (active.isPlaying) {
+                    if (crossfadeMs > 0L) {
+                        maybePrepareCrossfade(active, crossfadeMs)
                     }
                     val baseVolume = normalizationVolumes[active] ?: 1f
                     if (active.volume != baseVolume) active.volume = baseVolume
+                    delayMs = if (crossfadePlayer != null) TRANSITION_TICK_MS else ACTIVE_TICK_MS
                 }
             }
 
-            transitionHandler.postDelayed(this, TRANSITION_TICK_MS)
+            transitionHandler.postDelayed(this, delayMs)
         }
     }
 
     private fun maybePrepareCrossfade(active: ExoPlayer, crossfadeMs: Long) {
         if (!active.isPlaying || active.currentMediaItemIndex < 0) return
+        if (active.repeatMode == Player.REPEAT_MODE_ONE) return
 
         val duration = active.duration
         if (duration == C.TIME_UNSET || duration <= 0L) return
@@ -283,7 +278,7 @@ class SonoraPlaybackService : MediaSessionService() {
         if (remaining !in 0..prepareThreshold || !active.hasNextMediaItem()) return
 
         val nextIndex = active.nextMediaItemIndex
-        if (nextIndex == C.INDEX_UNSET) return
+        if (nextIndex == C.INDEX_UNSET || nextIndex == active.currentMediaItemIndex) return
 
         val items = List(active.mediaItemCount) { active.getMediaItemAt(it) }
         val next = buildPlayer(handleAudioFocus = false)
@@ -306,7 +301,7 @@ class SonoraPlaybackService : MediaSessionService() {
     private fun updateCrossfade(active: ExoPlayer) {
         val next = crossfadePlayer ?: return
 
-        if (next.playerError != null) {
+        if (next.playerError != null || !active.isPlaying) {
             cancelCrossfade()
             return
         }
@@ -476,9 +471,10 @@ class SonoraPlaybackService : MediaSessionService() {
 
     private fun clearNormalization(player: ExoPlayer) {
         releaseNormalizationEffect(player)
-        normalizationMetadata.remove(player)
         normalizationVolumes[player] = 1f
-        player.volume = 1f
+        if (crossfadePlayer == null && player.volume != 1f) {
+            player.volume = 1f
+        }
     }
 
     private fun releaseNormalizationEffect(player: ExoPlayer) {
@@ -510,6 +506,8 @@ class SonoraPlaybackService : MediaSessionService() {
     private companion object {
         private const val NOTIFICATION_CHANNEL_ID = "sonora_playback"
         private const val TRANSITION_TICK_MS = 50L
+        private const val ACTIVE_TICK_MS = 250L
+        private const val IDLE_TICK_MS = 1_000L
         private const val PREPARE_BUFFER_MS = 3_000L
         private const val NON_GAPLESS_DELAY_MS = 350L
     }

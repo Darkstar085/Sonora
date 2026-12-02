@@ -1,12 +1,14 @@
 package com.sipun.sonora.widget
 
 import android.app.PendingIntent
+import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -16,20 +18,28 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
 import android.net.Uri
-import android.view.KeyEvent
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.sipun.sonora.MainActivity
 import com.sipun.sonora.R
+import com.sipun.sonora.data.preferences.AccentGradient
+import com.sipun.sonora.data.preferences.AccentStyle
+import com.sipun.sonora.data.preferences.AppTheme
 import com.sipun.sonora.data.preferences.SonoraPreferences
 import com.sipun.sonora.data.preferences.ThemePreferences
 import com.sipun.sonora.domain.Song
 import com.sipun.sonora.player.ArtworkLoader
 import com.sipun.sonora.player.SonoraPlaybackService
+import com.sipun.sonora.ui.theme.wallpaperPalette
 import java.io.InputStream
 import java.util.Locale
 
@@ -48,24 +58,54 @@ class SonoraWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
-            ACTION_WIDGET_PLAY_PAUSE -> {
-                sendMediaKeyEvent(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            ACTION_WIDGET_PLAY_PAUSE -> withMediaController(context) { controller ->
+                if (controller.isPlaying) {
+                    controller.pause()
+                } else if (controller.currentMediaItem != null) {
+                    controller.play()
+                } else {
+                    val prefs = SonoraPreferences(context)
+                    prefs.lastPlayed()?.let { song ->
+                        controller.setMediaItem(
+                            MediaItem.Builder()
+                                .setUri(song.uri)
+                                .setMediaId(song.id.toString())
+                                .setMediaMetadata(
+                                    MediaMetadata.Builder()
+                                        .setTitle(song.title)
+                                        .setArtist(song.artist)
+                                        .setAlbumTitle(song.album)
+                                        .setArtworkUri(song.albumArtUri?.let(Uri::parse))
+                                        .build(),
+                                )
+                                .build(),
+                            if (prefs.resumePlayback()) prefs.lastPlayedPositionMs().coerceAtLeast(0L) else 0L,
+                        )
+                        controller.prepare()
+                        controller.play()
+                    }
+                }
             }
 
-            ACTION_WIDGET_SKIP_NEXT -> {
-                sendMediaKeyEvent(context, KeyEvent.KEYCODE_MEDIA_NEXT)
+            ACTION_WIDGET_SKIP_NEXT -> withMediaController(context) { controller ->
+                if (controller.hasNextMediaItem()) controller.seekToNextMediaItem()
             }
 
-            ACTION_WIDGET_SKIP_PREVIOUS -> {
-                sendMediaKeyEvent(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            ACTION_WIDGET_SKIP_PREVIOUS -> withMediaController(context) { controller ->
+                if (controller.currentPosition > 3_000L) controller.seekTo(0L)
+                else if (controller.hasPreviousMediaItem()) controller.seekToPreviousMediaItem()
             }
 
-            ACTION_WIDGET_TOGGLE_SHUFFLE -> {
-                toggleShuffle(context)
+            ACTION_WIDGET_TOGGLE_SHUFFLE -> withMediaController(context) { controller ->
+                controller.shuffleModeEnabled = !controller.shuffleModeEnabled
             }
 
-            ACTION_WIDGET_CYCLE_REPEAT -> {
-                cycleRepeat(context)
+            ACTION_WIDGET_CYCLE_REPEAT -> withMediaController(context) { controller ->
+                controller.repeatMode = when (controller.repeatMode) {
+                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                    else -> Player.REPEAT_MODE_OFF
+                }
             }
         }
     }
@@ -104,23 +144,19 @@ class SonoraWidgetProvider : AppWidgetProvider() {
             val defaultInactiveColor =
                 ContextCompat.getColor(context, R.color.widget_m3_on_surface_variant)
 
-            // Apply App Primary Accent Color to Play/Pause circle background
             views.setInt(R.id.widget_btn_play_pause_bg, "setColorFilter", accentColor)
 
-            // Apply App Primary Accent Color to Progress Bar
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 views.setColorStateList(
                     R.id.widget_progress,
                     "setProgressTintList",
-                    ColorStateList.valueOf(accentColor)
+                    ColorStateList.valueOf(accentColor),
                 )
             }
 
-            // Apply Shuffle state & tint
             val shuffleColor = if (shuffleEnabled) accentColor else defaultInactiveColor
             views.setInt(R.id.widget_btn_shuffle, "setColorFilter", shuffleColor)
 
-            // Apply Repeat state & tint
             val repeatColor = if (repeatMode > 0) accentColor else defaultInactiveColor
             views.setInt(R.id.widget_btn_repeat, "setColorFilter", repeatColor)
             views.setImageViewResource(
@@ -171,7 +207,6 @@ class SonoraWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_artwork_icon, View.VISIBLE)
             }
 
-            // Pending Intents
             val mainIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
@@ -187,60 +222,67 @@ class SonoraWidgetProvider : AppWidgetProvider() {
             val playPauseIntent = Intent(context, SonoraWidgetProvider::class.java).apply {
                 action = ACTION_WIDGET_PLAY_PAUSE
             }
-            val playPausePendingIntent = PendingIntent.getBroadcast(
-                context,
-                1,
-                playPauseIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
             views.setOnClickPendingIntent(
                 R.id.widget_btn_play_pause_container,
-                playPausePendingIntent
+                PendingIntent.getBroadcast(
+                    context,
+                    1,
+                    playPauseIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
             )
 
             val prevIntent = Intent(context, SonoraWidgetProvider::class.java).apply {
                 action = ACTION_WIDGET_SKIP_PREVIOUS
             }
-            val prevPendingIntent = PendingIntent.getBroadcast(
-                context,
-                2,
-                prevIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            views.setOnClickPendingIntent(
+                R.id.widget_btn_prev,
+                PendingIntent.getBroadcast(
+                    context,
+                    2,
+                    prevIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
             )
-            views.setOnClickPendingIntent(R.id.widget_btn_prev, prevPendingIntent)
 
             val nextIntent = Intent(context, SonoraWidgetProvider::class.java).apply {
                 action = ACTION_WIDGET_SKIP_NEXT
             }
-            val nextPendingIntent = PendingIntent.getBroadcast(
-                context,
-                3,
-                nextIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            views.setOnClickPendingIntent(
+                R.id.widget_btn_next,
+                PendingIntent.getBroadcast(
+                    context,
+                    3,
+                    nextIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
             )
-            views.setOnClickPendingIntent(R.id.widget_btn_next, nextPendingIntent)
 
             val repeatIntent = Intent(context, SonoraWidgetProvider::class.java).apply {
                 action = ACTION_WIDGET_CYCLE_REPEAT
             }
-            val repeatPendingIntent = PendingIntent.getBroadcast(
-                context,
-                4,
-                repeatIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            views.setOnClickPendingIntent(
+                R.id.widget_btn_repeat,
+                PendingIntent.getBroadcast(
+                    context,
+                    4,
+                    repeatIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
             )
-            views.setOnClickPendingIntent(R.id.widget_btn_repeat, repeatPendingIntent)
 
             val shuffleIntent = Intent(context, SonoraWidgetProvider::class.java).apply {
                 action = ACTION_WIDGET_TOGGLE_SHUFFLE
             }
-            val shufflePendingIntent = PendingIntent.getBroadcast(
-                context,
-                5,
-                shuffleIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            views.setOnClickPendingIntent(
+                R.id.widget_btn_shuffle,
+                PendingIntent.getBroadcast(
+                    context,
+                    5,
+                    shuffleIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
             )
-            views.setOnClickPendingIntent(R.id.widget_btn_shuffle, shufflePendingIntent)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
@@ -248,62 +290,64 @@ class SonoraWidgetProvider : AppWidgetProvider() {
         private fun getPrimaryAccentColor(context: Context): Int {
             return try {
                 val themePrefs = ThemePreferences.from(context)
-                val color = themePrefs.customColor.value
-                if (color != 0) color else 0xFFE92B2B.toInt()
+                when {
+                    themePrefs.dynamicColor.value -> {
+                        val isNight = (context.resources.configuration.uiMode and
+                            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+                        val darkTheme = themePrefs.pureBlack.value || when (themePrefs.theme.value) {
+                            AppTheme.SYSTEM -> isNight
+                            AppTheme.LIGHT -> false
+                            AppTheme.DARK -> true
+                        }
+                        val seed = WallpaperManager.getInstance(context)
+                            .getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+                            ?.primaryColor
+                            ?.let { Color(it.toArgb()) }
+                            ?: Color(0xFFE92B2B)
+                        wallpaperPalette(seed, themePrefs.dynamicPalette.value, darkTheme).primary.toArgb()
+                    }
+
+                    themePrefs.accentStyle.value == AccentStyle.GRADIENT -> {
+                        when (themePrefs.accentGradient.value) {
+                            AccentGradient.SUNSET -> 0xFF667EEA.toInt()
+                            AccentGradient.OCEAN -> 0xFF00C6FF.toInt()
+                            AccentGradient.AURORA -> 0xFF43E97B.toInt()
+                            AccentGradient.PURPLE_HAZE -> 0xFF8E44AD.toInt()
+                            AccentGradient.PEACH -> 0xFFFF7E5F.toInt()
+                            AccentGradient.EMERALD -> 0xFF11998E.toInt()
+                            AccentGradient.CHERRY -> 0xFFFF2D55.toInt()
+                            AccentGradient.ROYAL -> 0xFF56CCF2.toInt()
+                            AccentGradient.AMBER -> 0xFFFF6EC7.toInt()
+                            AccentGradient.MINT -> 0xFF0F2027.toInt()
+                            AccentGradient.ROSE -> 0xFFA18CD1.toInt()
+                            AccentGradient.INDIGO -> 0xFFFF9966.toInt()
+                            AccentGradient.CUSTOM -> themePrefs.customGradientStart.value
+                        }
+                    }
+
+                    else -> themePrefs.customColor.value.takeIf { it != 0 } ?: 0xFFE92B2B.toInt()
+                }
             } catch (_: Exception) {
                 0xFFE92B2B.toInt()
             }
         }
 
-        private fun toggleShuffle(context: Context) {
+        private inline fun withMediaController(
+            context: Context,
+            crossinline action: (MediaController) -> Unit,
+        ) {
+            val appContext = context.applicationContext
             val future = MediaController.Builder(
-                context.applicationContext,
-                SessionToken(
-                    context.applicationContext,
-                    ComponentName(context.applicationContext, SonoraPlaybackService::class.java)
-                ),
+                appContext,
+                SessionToken(appContext, ComponentName(appContext, SonoraPlaybackService::class.java)),
             ).buildAsync()
             future.addListener({
                 runCatching {
                     val controller = future.get()
-                    controller.shuffleModeEnabled = !controller.shuffleModeEnabled
+                    action(controller)
                     MediaController.releaseFuture(future)
                 }
-            }, ContextCompat.getMainExecutor(context))
-        }
-
-        private fun cycleRepeat(context: Context) {
-            val future = MediaController.Builder(
-                context.applicationContext,
-                SessionToken(
-                    context.applicationContext,
-                    ComponentName(context.applicationContext, SonoraPlaybackService::class.java)
-                ),
-            ).buildAsync()
-            future.addListener({
-                runCatching {
-                    val controller = future.get()
-                    controller.repeatMode = when (controller.repeatMode) {
-                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                        else -> Player.REPEAT_MODE_OFF
-                    }
-                    MediaController.releaseFuture(future)
-                }
-            }, ContextCompat.getMainExecutor(context))
-        }
-
-        private fun sendMediaKeyEvent(context: Context, keyCode: Int) {
-            val downIntent = Intent(Intent.ACTION_MEDIA_BUTTON).apply {
-                component = ComponentName(context, SonoraPlaybackService::class.java)
-                putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
-            }
-            ContextCompat.startForegroundService(context, downIntent)
-            val upIntent = Intent(Intent.ACTION_MEDIA_BUTTON).apply {
-                component = ComponentName(context, SonoraPlaybackService::class.java)
-                putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_UP, keyCode))
-            }
-            ContextCompat.startForegroundService(context, upIntent)
+            }, ContextCompat.getMainExecutor(appContext))
         }
 
         private fun formatTime(ms: Long): String {
@@ -314,7 +358,6 @@ class SonoraWidgetProvider : AppWidgetProvider() {
         }
 
         private fun loadArtworkBitmap(context: Context, song: Song): Bitmap? {
-            // 1. Try loading from albumArtUri if present
             val artUriStr = song.albumArtUri
             if (!artUriStr.isNullOrBlank()) {
                 try {
@@ -326,11 +369,9 @@ class SonoraWidgetProvider : AppWidgetProvider() {
                         return getRoundedCornerBitmap(original, 24f)
                     }
                 } catch (_: Exception) {
-                    // Fallthrough to embedded artwork extraction
                 }
             }
 
-            // 2. Fallback to embedded artwork extraction from song.uri
             if (song.uri.isNotBlank()) {
                 try {
                     val artworkLoader = ArtworkLoader(context.applicationContext)
@@ -342,7 +383,6 @@ class SonoraWidgetProvider : AppWidgetProvider() {
                         }
                     }
                 } catch (_: Exception) {
-                    // Ignored
                 }
             }
             return null
