@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -181,11 +182,13 @@ fun SonoraTheme(
         else -> Color(customColor)
     }
     val dynamicScheme = if (dynamicColor) {
+        val onPrimaryColor = if (palette.primary.luminance() > 0.5f) Color.Black else Color.White
+        val onPrimaryContainerColor = if (palette.container.luminance() > 0.5f) Color.Black else Color.White
         if (darkTheme) darkColorScheme(
             primary = palette.primary,
-            onPrimary = Color.White,
+            onPrimary = onPrimaryColor,
             primaryContainer = palette.container,
-            onPrimaryContainer = Color.White,
+            onPrimaryContainer = onPrimaryContainerColor,
             secondary = palette.secondary,
             onSecondary = Color.White,
             tertiary = palette.tertiary,
@@ -197,9 +200,9 @@ fun SonoraTheme(
         )
         else lightColorScheme(
             primary = palette.primary,
-            onPrimary = Color.White,
+            onPrimary = onPrimaryColor,
             primaryContainer = palette.container,
-            onPrimaryContainer = Color.Black,
+            onPrimaryContainer = onPrimaryContainerColor,
             secondary = palette.secondary,
             onSecondary = Color.White,
             tertiary = palette.tertiary,
@@ -224,7 +227,7 @@ fun SonoraTheme(
             } else {
                 accentColor
             },
-            onPrimary = Color.White,
+            onPrimary = if ((dynamicScheme?.primary ?: accentColor).luminance() > 0.5f) Color.Black else Color.White,
             primaryContainer = if (dynamicScheme != null) {
                 dynamicScheme.primaryContainer
             } else {

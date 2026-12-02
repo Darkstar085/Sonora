@@ -2,6 +2,11 @@
 
 package com.sipun.sonora.feature.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -343,20 +348,21 @@ fun HomeScreen(
                     }
                 }
             }
-            if (pagerState.currentPage != 0 && playerState.currentSong != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(bottom = 10.dp)
-                        .zIndex(2f),
-                ) {
-                    SonoraMiniPlayer(
-                        playerController = playerController,
-                        onOpenNowPlaying = onOpenNowPlaying,
-                    )
-                }
+            AnimatedVisibility(
+                visible = pagerState.currentPage != 0 && playerState.currentSong != null,
+                enter = fadeIn() + slideInVertically { it / 2 },
+                exit = fadeOut() + slideOutVertically { it / 2 },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(bottom = 10.dp)
+                    .zIndex(2f),
+            ) {
+                SonoraMiniPlayer(
+                    playerController = playerController,
+                    onOpenNowPlaying = onOpenNowPlaying,
+                )
             }
         }
     }
