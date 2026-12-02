@@ -2,7 +2,6 @@
 
 package com.sipun.sonora.feature.home
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -10,6 +9,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,9 +19,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Album
@@ -37,6 +44,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -55,9 +65,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sipun.sonora.R
 import com.sipun.sonora.data.media.AndroidMusicRepository
 import com.sipun.sonora.data.preferences.SonoraPreferences
@@ -68,7 +80,7 @@ import com.sipun.sonora.ui.components.SonoraSearchBar
 import com.sipun.sonora.ui.theme.BrushScriptFont
 import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.accentGradientTint
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sipun.sonora.ui.theme.classifyWindowLayout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -157,237 +169,426 @@ fun HomeScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                    ),
-                    title = {
-                        Column {
-                            Text(
-                                stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontFamily = BrushScriptFont,
-                                    fontSize = 34.sp,
-                                    lineHeight = 40.sp,
-                                ),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                stringResource(R.string.home_tagline),
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontFamily = BrushScriptFont,
-                                    fontSize = 16.sp,
-                                    lineHeight = 22.sp,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(
-                            onClick = AndroidMusicRepository::notifyMetadataChanged,
-                        ) {
-                            Icon(
-                                Icons.Default.Refresh,
-                                contentDescription = "Refresh library",
-                                modifier = Modifier.accentGradientTint(),
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                searchActive = !searchActive
-                                if (searchActive && pagerState.currentPage == 0) {
-                                    scope.launch { pagerState.animateScrollToPage(1) }
-                                } else if (!searchActive) {
-                                    query = ""
-                                }
-                            },
-                        ) {
-                            Icon(
-                                if (searchActive) Icons.Default.Close else Icons.Default.Search,
-                                contentDescription = stringResource(
-                                    if (searchActive) R.string.action_close_search else R.string.action_search_music
-                                ),
-                                modifier = Modifier.accentGradientTint(),
-                            )
-                        }
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(
-                                Icons.Default.Settings,
-                                stringResource(R.string.action_settings),
-                                modifier = Modifier.accentGradientTint()
-                            )
-                        }
-                    },
-                )
-            },
-        ) { padding ->
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 16.dp)
-            ) {
-                if (searchActive) {
-                    SonoraSearchBar(
-                        value = query,
-                        onValueChange = { query = it },
-                        modifier = Modifier.padding(bottom = 8.dp),
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+                title = {
+                    Column {
+                        Text(
+                            stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontFamily = BrushScriptFont,
+                                fontSize = 34.sp,
+                                lineHeight = 40.sp,
+                            ),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            stringResource(R.string.home_tagline),
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = BrushScriptFont,
+                                fontSize = 16.sp,
+                                lineHeight = 22.sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = AndroidMusicRepository::notifyMetadataChanged,
+                    ) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = "Refresh library",
+                            modifier = Modifier.accentGradientTint(),
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            searchActive = !searchActive
+                            if (searchActive && pagerState.currentPage == 0) {
+                                scope.launch { pagerState.animateScrollToPage(1) }
+                            } else if (!searchActive) {
+                                query = ""
+                            }
+                        },
+                    ) {
+                        Icon(
+                            if (searchActive) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = stringResource(
+                                if (searchActive) R.string.action_close_search else R.string.action_search_music
+                            ),
+                            modifier = Modifier.accentGradientTint(),
+                        )
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            Icons.Default.Settings,
+                            stringResource(R.string.action_settings),
+                            modifier = Modifier.accentGradientTint()
+                        )
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            val layout = classifyWindowLayout(maxWidth, maxHeight)
+            val useRail = layout.useNavRail
+
+            Row(Modifier.fillMaxSize()) {
+                if (useRail) {
+                    HomeNavigationRail(
+                        currentPage = pagerState.currentPage,
+                        compactHeight = layout.isShortHeight,
+                        onSelectPage = { index ->
+                            scope.launch { pagerState.animateScrollToPage(index) }
+                        },
                     )
                 }
 
-                Row(
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .weight(1f)
+                        .fillMaxHeight(),
                 ) {
-                    tabs.forEachIndexed { index, label ->
-                        val selected = pagerState.currentPage == index
-
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            IconButton(
-                                onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                            ) {
-                                Icon(
-                                    imageVector = tabIcons[index],
-                                    contentDescription = stringResource(label),
-                                    tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = if (selected) Modifier.accentGradientTint() else Modifier,
-                                )
-                            }
-
-                            Box(
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = if (layout.useExpandedTwoPane) 24.dp else 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (searchActive) {
+                            SonoraSearchBar(
+                                value = query,
+                                onValueChange = { query = it },
                                 modifier = Modifier
-                                    .width(40.dp)
-                                    .height(3.dp)
-                                    .background(
-                                        brush = if (selected) {
-                                            LocalAccentBrush.current
-                                        } else {
-                                            SolidColor(MaterialTheme.colorScheme.surfaceVariant)
-                                        }
-                                    ),
+                                    .widthIn(max = 640.dp)
+                                    .padding(bottom = 8.dp),
                             )
                         }
-                    }
-                }
 
-                Spacer(Modifier.height(if (pagerState.currentPage == 1) 8.dp else 20.dp))
+                        if (!useRail) {
+                            HomeTopTabStrip(
+                                currentPage = pagerState.currentPage,
+                                onSelectPage = { index ->
+                                    scope.launch { pagerState.animateScrollToPage(index) }
+                                },
+                            )
+                            Spacer(Modifier.height(if (pagerState.currentPage == 1) 8.dp else 16.dp))
+                        } else {
+                            Spacer(Modifier.height(8.dp))
+                        }
 
-                if (isLoading) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                        HomeTabContent(
+                            isLoading = isLoading,
+                            loadError = loadError,
+                            songs = songs,
+                            filtered = filtered,
+                            filteredFavorites = filteredFavorites,
+                            filteredPlaylists = filteredPlaylists,
+                            query = query,
+                            favoriteCount = favoriteIds.size,
+                            playlistCount = playlists.size,
+                            pagerState = pagerState,
+                            playerController = playerController,
+                            playerState = playerState,
+                            preferences = preferences,
+                            onOpenNowPlaying = onOpenNowPlaying,
+                            onOpenAlbum = onOpenAlbum,
+                            onOpenArtist = onOpenArtist,
+                            onOpenPlaylist = onOpenPlaylist,
+                            onNavigateToTab = { targetPage ->
+                                scope.launch { pagerState.animateScrollToPage(targetPage) }
+                            },
+                            onRefreshSongs = {
+                                scope.launch {
+                                    repository.invalidateCache()
+                                    songs = repository.songs()
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                        )
                     }
-                } else if (loadError != null) {
-                    Column(
-                        Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
+
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = pagerState.currentPage != 0 && playerState.currentSong != null,
+                        enter = fadeIn() + slideInVertically { it / 2 },
+                        exit = fadeOut() + slideOutVertically { it / 2 },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(bottom = 10.dp)
+                            .zIndex(2f),
                     ) {
-                        Text(
-                            stringResource(R.string.home_load_title),
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(
-                            loadError.orEmpty(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                    }
-                } else if (songs.isEmpty()) {
-                    EmptyLibraryState()
-                } else {
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxSize(),
-                    ) { page ->
-                        when (page) {
-                            0 -> Overview(
-                                songs,
-                                favoriteIds.size,
-                                playlists.size,
-                                playerState.currentSong?.id,
-                                playerState,
-                                playerController,
-                                preferences,
-                                onOpenNowPlaying,
-                                onOpenAlbum,
-                                onOpenArtist,
-                                onNavigateToTab = { targetPage ->
-                                    scope.launch { pagerState.animateScrollToPage(targetPage) }
-                                },
-                            )
-
-                            1 -> if (filtered.isEmpty() && query.isNotBlank()) EmptySearchState(
-                                query
-                            )
-                            else SongList(
-                                filtered,
-                                playerController,
-                                preferences,
-                                onOpenNowPlaying,
-                                onOpenAlbum,
-                                onOpenArtist,
-                                onChanged = {
-                                    scope.launch {
-                                        repository.invalidateCache()
-                                        songs = repository.songs()
-                                    }
-                                },
-                            )
-
-                            2 -> if (filtered.isEmpty() && query.isNotBlank()) EmptySearchState(query)
-                            else AlbumList(filtered, onOpenAlbum)
-
-                            3 -> if (filtered.isEmpty() && query.isNotBlank()) EmptySearchState(query)
-                            else ArtistList(filtered, onOpenArtist)
-
-                            4 -> if (filteredFavorites.isEmpty() && query.isNotBlank()) EmptySearchState(query)
-                            else FavoriteList(
-                                filteredFavorites,
-                                playerController,
-                                preferences,
-                                onOpenNowPlaying,
-                                onOpenAlbum,
-                                onOpenArtist,
-                            ) {}
-
-                            else -> if (filteredPlaylists.isEmpty() && query.isNotBlank()) EmptySearchState(query)
-                            else PlaylistList(
-                                filteredPlaylists,
-                                onOpenPlaylist,
-                                onRefresh = {},
-                                preferences = preferences,
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            SonoraMiniPlayer(
+                                playerController = playerController,
+                                onOpenNowPlaying = onOpenNowPlaying,
                             )
                         }
                     }
                 }
             }
-            AnimatedVisibility(
-                visible = pagerState.currentPage != 0 && playerState.currentSong != null,
-                enter = fadeIn() + slideInVertically { it / 2 },
-                exit = fadeOut() + slideOutVertically { it / 2 },
+        }
+    }
+}
+
+@Composable
+private fun HomeTopTabStrip(
+    currentPage: Int,
+    onSelectPage: (Int) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .widthIn(max = 520.dp)
+            .fillMaxWidth()
+            .height(56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tabs.forEachIndexed { index, label ->
+            val selected = currentPage == index
+
+            Column(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(bottom = 10.dp)
-                    .zIndex(2f),
+                    .weight(1f)
+                    .fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                SonoraMiniPlayer(
-                    playerController = playerController,
-                    onOpenNowPlaying = onOpenNowPlaying,
+                IconButton(
+                    onClick = { onSelectPage(index) },
+                ) {
+                    Icon(
+                        imageVector = tabIcons[index],
+                        contentDescription = stringResource(label),
+                        tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = if (selected) Modifier.accentGradientTint() else Modifier,
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .width(40.dp)
+                        .height(3.dp)
+                        .background(
+                            brush = if (selected) {
+                                LocalAccentBrush.current
+                            } else {
+                                SolidColor(MaterialTheme.colorScheme.surfaceVariant)
+                            }
+                        ),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeNavigationRail(
+    currentPage: Int,
+    compactHeight: Boolean,
+    onSelectPage: (Int) -> Unit,
+) {
+    if (compactHeight) {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(68.dp)
+                .background(MaterialTheme.colorScheme.background)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 4.dp, horizontal = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            tabs.forEachIndexed { index, labelRes ->
+                val selected = currentPage == index
+                val label = stringResource(labelRes)
+                IconButton(
+                    onClick = { onSelectPage(index) },
+                    modifier = Modifier
+                        .size(width = 52.dp, height = 38.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            else Color.Transparent
+                        ),
+                ) {
+                    Icon(
+                        imageVector = tabIcons[index],
+                        contentDescription = label,
+                        tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = if (selected) Modifier.accentGradientTint() else Modifier,
+                    )
+                }
+            }
+        }
+    } else {
+        NavigationRail(
+            containerColor = MaterialTheme.colorScheme.background,
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(start = 4.dp, end = 4.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                tabs.forEachIndexed { index, labelRes ->
+                    val selected = currentPage == index
+                    val label = stringResource(labelRes)
+                    NavigationRailItem(
+                        selected = selected,
+                        onClick = { onSelectPage(index) },
+                        icon = {
+                            Icon(
+                                imageVector = tabIcons[index],
+                                contentDescription = null,
+                                tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = if (selected) Modifier.accentGradientTint() else Modifier,
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        alwaysShowLabel = true,
+                        colors = NavigationRailItemDefaults.colors(
+                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeTabContent(
+    isLoading: Boolean,
+    loadError: String?,
+    songs: List<Song>,
+    filtered: List<Song>,
+    filteredFavorites: List<Song>,
+    filteredPlaylists: List<com.sipun.sonora.data.preferences.SonoraPlaylist>,
+    query: String,
+    favoriteCount: Int,
+    playlistCount: Int,
+    pagerState: PagerState,
+    playerController: PlayerController,
+    playerState: com.sipun.sonora.player.PlayerState,
+    preferences: SonoraPreferences,
+    onOpenNowPlaying: () -> Unit,
+    onOpenAlbum: (String) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    onOpenPlaylist: (String) -> Unit,
+    onNavigateToTab: (Int) -> Unit,
+    onRefreshSongs: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        if (isLoading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            }
+        } else if (loadError != null) {
+            Column(
+                Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    stringResource(R.string.home_load_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    loadError,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        } else if (songs.isEmpty()) {
+            EmptyLibraryState()
+        } else {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                when (page) {
+                    0 -> Overview(
+                        songs,
+                        favoriteCount,
+                        playlistCount,
+                        playerState.currentSong?.id,
+                        playerState,
+                        playerController,
+                        preferences,
+                        onOpenNowPlaying,
+                        onOpenAlbum,
+                        onOpenArtist,
+                        onNavigateToTab = onNavigateToTab,
+                    )
+
+                    1 -> if (filtered.isEmpty() && query.isNotBlank()) EmptySearchState(query)
+                    else SongList(
+                        filtered,
+                        playerController,
+                        preferences,
+                        onOpenNowPlaying,
+                        onOpenAlbum,
+                        onOpenArtist,
+                        onChanged = onRefreshSongs,
+                    )
+
+                    2 -> if (filtered.isEmpty() && query.isNotBlank()) EmptySearchState(query)
+                    else AlbumList(filtered, onOpenAlbum)
+
+                    3 -> if (filtered.isEmpty() && query.isNotBlank()) EmptySearchState(query)
+                    else ArtistList(filtered, onOpenArtist)
+
+                    4 -> if (filteredFavorites.isEmpty() && query.isNotBlank()) EmptySearchState(query)
+                    else FavoriteList(
+                        filteredFavorites,
+                        playerController,
+                        preferences,
+                        onOpenNowPlaying,
+                        onOpenAlbum,
+                        onOpenArtist,
+                    ) {}
+
+                    else -> if (filteredPlaylists.isEmpty() && query.isNotBlank()) EmptySearchState(query)
+                    else PlaylistList(
+                        filteredPlaylists,
+                        onOpenPlaylist,
+                        onRefresh = {},
+                        preferences = preferences,
+                    )
+                }
             }
         }
     }

@@ -32,7 +32,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Album
@@ -85,7 +87,7 @@ internal fun QuickAction(
     onClick: () -> Unit
 ) {
     Column(
-        modifier = Modifier.width(78.dp),
+        modifier = Modifier.width(68.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         IconButton(
@@ -136,6 +138,7 @@ internal fun MoreOptionsSheet(
         Column(
             Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Text(
@@ -384,6 +387,7 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp)
             ) {
                 DialogTitle("Song info")
@@ -478,6 +482,7 @@ internal fun PlaybackSpeedDialog(
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp)
             ) {
                 DialogTitle("Playback speed")
@@ -529,6 +534,7 @@ internal fun SleepTimerDialog(
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp)
             ) {
                 DialogTitle("Sleep timer")

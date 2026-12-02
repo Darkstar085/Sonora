@@ -66,7 +66,10 @@ fun UpdateDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(13.dp),
+            ) {
                 Text(
                     "Sonora " + update.version + " is available.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -195,7 +198,9 @@ fun DownloadProgressDialog(
         },
         text = {
             Column(
-                Modifier.fillMaxWidth(),
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(

@@ -64,12 +64,8 @@ internal fun LibraryLottieCard(
     player: PlayerController,
     onOpenNowPlaying: () -> Unit,
     onPlayAll: () -> Unit,
+    compactControls: Boolean = false,
 ) {
-    val progress = if (state.durationMs > 0L) {
-        (state.positionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
     val repeatRotation = animateFloatAsState(
         targetValue = when (state.repeatMode) {
             com.sipun.sonora.player.RepeatMode.OFF -> 0f
@@ -84,6 +80,9 @@ internal fun LibraryLottieCard(
         animationSpec = tween(220),
         label = "home_shuffle_scale",
     ).value
+    val secondaryButtonSize = if (compactControls) 42.dp else 48.dp
+    val primaryButtonSize = if (compactControls) 50.dp else 56.dp
+    val artworkSize = if (compactControls) 96.dp else 116.dp
 
     Card(
         onClick = { if (nowPlayingSong != null) onOpenNowPlaying() },
@@ -96,13 +95,13 @@ internal fun LibraryLottieCard(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
+                    .padding(if (compactControls) 14.dp else 18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Artwork(nowPlayingSong, Modifier.size(116.dp))
+                    Artwork(nowPlayingSong, Modifier.size(artworkSize))
                     Column(
                         Modifier
                             .padding(start = 16.dp)
@@ -166,7 +165,7 @@ internal fun LibraryLottieCard(
                     IconButton(
                         onClick = player::cycleRepeat,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(secondaryButtonSize)
                             .clip(CircleShape)
                             .background(
                                 if (state.repeatMode == com.sipun.sonora.player.RepeatMode.OFF) {
@@ -197,7 +196,7 @@ internal fun LibraryLottieCard(
                     IconButton(
                         onClick = player::skipPrevious,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(secondaryButtonSize)
                             .clip(CircleShape)
                             .background(controlBackground),
                     ) {
@@ -210,7 +209,7 @@ internal fun LibraryLottieCard(
                     FilledIconButton(
                         onClick = player::togglePlayPause,
                         modifier = Modifier
-                            .size(56.dp)
+                            .size(primaryButtonSize)
                             .clip(CircleShape)
                             .background(LocalAccentBrush.current),
                         colors = IconButtonDefaults.filledIconButtonColors(
@@ -232,7 +231,7 @@ internal fun LibraryLottieCard(
                     IconButton(
                         onClick = player::skipNext,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(secondaryButtonSize)
                             .clip(CircleShape)
                             .background(controlBackground),
                     ) {
@@ -245,7 +244,7 @@ internal fun LibraryLottieCard(
                     IconButton(
                         onClick = player::toggleShuffle,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(secondaryButtonSize)
                             .clip(CircleShape)
                             .background(
                                 if (state.shuffleEnabled) activeBackground else controlBackground

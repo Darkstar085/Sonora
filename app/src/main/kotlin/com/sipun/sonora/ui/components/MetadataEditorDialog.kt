@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,47 +52,55 @@ import kotlinx.coroutines.launch
 fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var title by remember(song) { mutableStateOf(song.title) }
-    var artist by remember(song) { mutableStateOf(song.artist) }
-    var album by remember(song) { mutableStateOf(song.album) }
-    var albumArtist by remember { mutableStateOf("") }
-    var genre by remember(song) { mutableStateOf(song.genre.orEmpty()) }
-    var year by remember(song) { mutableStateOf(song.year?.toString().orEmpty()) }
-    var track by remember(song) { mutableStateOf(song.trackNumber?.toString().orEmpty()) }
-    var disc by remember { mutableStateOf("") }
-    var composer by remember { mutableStateOf("") }
-    var comment by remember { mutableStateOf("") }
-    var grouping by remember { mutableStateOf("") }
-    var lyrics by remember { mutableStateOf("") }
-    var copyright by remember { mutableStateOf("") }
-    var bpm by remember { mutableStateOf("") }
-    var artworkUri by remember { mutableStateOf<Uri?>(null) }
-    var embeddedArtwork by remember(song) { mutableStateOf<ByteArray?>(null) }
-    var artworkChanged by remember { mutableStateOf(false) }
+    var metadataLoaded by rememberSaveable(song.id) { mutableStateOf(false) }
+    var title by rememberSaveable(song.id) { mutableStateOf(song.title) }
+    var artist by rememberSaveable(song.id) { mutableStateOf(song.artist) }
+    var album by rememberSaveable(song.id) { mutableStateOf(song.album) }
+    var albumArtist by rememberSaveable(song.id) { mutableStateOf("") }
+    var genre by rememberSaveable(song.id) { mutableStateOf(song.genre.orEmpty()) }
+    var year by rememberSaveable(song.id) { mutableStateOf(song.year?.toString().orEmpty()) }
+    var track by rememberSaveable(song.id) { mutableStateOf(song.trackNumber?.toString().orEmpty()) }
+    var disc by rememberSaveable(song.id) { mutableStateOf("") }
+    var composer by rememberSaveable(song.id) { mutableStateOf("") }
+    var comment by rememberSaveable(song.id) { mutableStateOf("") }
+    var grouping by rememberSaveable(song.id) { mutableStateOf("") }
+    var lyrics by rememberSaveable(song.id) { mutableStateOf("") }
+    var copyright by rememberSaveable(song.id) { mutableStateOf("") }
+    var bpm by rememberSaveable(song.id) { mutableStateOf("") }
+    var artworkUri by rememberSaveable(song.id) { mutableStateOf<Uri?>(null) }
+    var embeddedArtwork by remember(song.id) { mutableStateOf<ByteArray?>(null) }
+    var artworkChanged by rememberSaveable(song.id) { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    var loading by remember { mutableStateOf(true) }
+    var loading by remember { mutableStateOf(!metadataLoaded) }
     var error by remember { mutableStateOf<String?>(null) }
     var saveRequest by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(song.id) {
-        runCatching { AudioMetadataEditor.read(context, song) }
-            .onSuccess { metadata ->
-                title = metadata.title
-                artist = metadata.artist
-                album = metadata.album
-                albumArtist = metadata.albumArtist
-                genre = metadata.genre
-                year = metadata.year?.toString().orEmpty()
-                track = metadata.track?.toString().orEmpty()
-                disc = metadata.disc?.toString().orEmpty()
-                composer = metadata.composer
-                comment = metadata.comment
-                grouping = metadata.grouping
-                lyrics = metadata.lyrics
-                copyright = metadata.copyright
-                bpm = metadata.bpm?.toString().orEmpty()
-                embeddedArtwork = metadata.artworkData
-            }
+        if (!metadataLoaded || (!artworkChanged && embeddedArtwork == null)) {
+            runCatching { AudioMetadataEditor.read(context, song) }
+                .onSuccess { metadata ->
+                    if (!metadataLoaded) {
+                        title = metadata.title
+                        artist = metadata.artist
+                        album = metadata.album
+                        albumArtist = metadata.albumArtist
+                        genre = metadata.genre
+                        year = metadata.year?.toString().orEmpty()
+                        track = metadata.track?.toString().orEmpty()
+                        disc = metadata.disc?.toString().orEmpty()
+                        composer = metadata.composer
+                        comment = metadata.comment
+                        grouping = metadata.grouping
+                        lyrics = metadata.lyrics
+                        copyright = metadata.copyright
+                        bpm = metadata.bpm?.toString().orEmpty()
+                        metadataLoaded = true
+                    }
+                    if (!artworkChanged) {
+                        embeddedArtwork = metadata.artworkData
+                    }
+                }
+        }
         loading = false
     }
 

@@ -3,6 +3,7 @@ package com.sipun.sonora.feature.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,9 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -29,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +54,9 @@ import com.sipun.sonora.ui.components.SongActionConfig
 import com.sipun.sonora.ui.components.SongArtworkImage
 import com.sipun.sonora.ui.components.SongMoreButton
 import com.sipun.sonora.ui.components.SongSortButton
+import com.sipun.sonora.ui.theme.SonoraWidthClass
 import com.sipun.sonora.ui.theme.accentGradientTint
+import com.sipun.sonora.ui.theme.classifyWindowLayout
 
 @Composable
 internal fun SongList(
@@ -60,58 +68,118 @@ internal fun SongList(
     openArtist: (String) -> Unit,
     onChanged: () -> Unit,
 ) {
-    var sortOption by remember(preferences) {
-        mutableStateOf(SongSortOption.fromKey(preferences.sortOption(SongSortScope.SONGS.key)))
+    var sortOptionKey by rememberSaveable(preferences) {
+        mutableStateOf(preferences.sortOption(SongSortScope.SONGS.key))
     }
+    val sortOption = SongSortOption.fromKey(sortOptionKey)
     val playerState by player.state.collectAsStateWithLifecycle()
     val history = preferences.listeningHistoryIds()
     val sortedSongs = remember(songs, sortOption, history) { sortSongs(songs, sortOption, history) }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(bottom = 132.dp),
-    ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val layout = classifyWindowLayout(maxWidth, maxHeight)
+        if (layout.widthClass != SonoraWidthClass.COMPACT) {
+            val gridState = rememberLazyGridState()
+            LazyVerticalGrid(
+                state = gridState,
+                columns = GridCells.Adaptive(minSize = layout.listGridMinColumnWidth),
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 132.dp),
             ) {
-                IconButton(onClick = { player.playQueueShuffled(sortedSongs) }) {
-                    Icon(
-                        Icons.Default.Shuffle,
-                        contentDescription = "Shuffle songs",
-                        tint = Color.White, modifier = Modifier.accentGradientTint()
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    SongListHeader(
+                        sortOption = sortOption,
+                        onShuffle = { player.playQueueShuffled(sortedSongs) },
+                        onOptionSelected = { option ->
+                            sortOptionKey = option.key
+                            preferences.setSortOption(SongSortScope.SONGS.key, option.key)
+                        },
                     )
                 }
-                SongSortButton(
-                    scope = SongSortScope.SONGS,
-                    currentOption = sortOption,
-                    onOptionSelected = { option ->
-                        sortOption = option
-                        preferences.setSortOption(SongSortScope.SONGS.key, option.key)
-                    },
-                )
+                gridItemsIndexed(sortedSongs, key = { _, song -> song.id }) { index, song ->
+                    SongCard(
+                        song = song,
+                        player = player,
+                        isCurrentSong = playerState.currentSong?.id == song.id,
+                        isPlaying = playerState.isPlaying,
+                        onClick = { player.playQueue(sortedSongs, index); open() },
+                        preferences = preferences,
+                        onOpenAlbum = openAlbum,
+                        onOpenArtist = openArtist,
+                        actions = SongActionConfig(
+                            showRemoveFromDevice = true,
+                            showEditMetadata = true,
+                        ),
+                        onChanged = onChanged,
+                    )
+                }
+            }
+        } else {
+            val listState = rememberLazyListState()
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 132.dp),
+            ) {
+                item {
+                    SongListHeader(
+                        sortOption = sortOption,
+                        onShuffle = { player.playQueueShuffled(sortedSongs) },
+                        onOptionSelected = { option ->
+                            sortOptionKey = option.key
+                            preferences.setSortOption(SongSortScope.SONGS.key, option.key)
+                        },
+                    )
+                }
+                itemsIndexed(sortedSongs, key = { _, song -> song.id }) { index, song ->
+                    SongCard(
+                        song = song,
+                        player = player,
+                        isCurrentSong = playerState.currentSong?.id == song.id,
+                        isPlaying = playerState.isPlaying,
+                        onClick = { player.playQueue(sortedSongs, index); open() },
+                        preferences = preferences,
+                        onOpenAlbum = openAlbum,
+                        onOpenArtist = openArtist,
+                        actions = SongActionConfig(
+                            showRemoveFromDevice = true,
+                            showEditMetadata = true,
+                        ),
+                        onChanged = onChanged,
+                    )
+                }
             }
         }
-        itemsIndexed(sortedSongs, key = { _, song -> song.id }) { index, song ->
-            SongCard(
-                song = song,
-                player = player,
-                isCurrentSong = playerState.currentSong?.id == song.id,
-                isPlaying = playerState.isPlaying,
-                onClick = { player.playQueue(sortedSongs, index); open() },
-                preferences = preferences,
-                onOpenAlbum = openAlbum,
-                onOpenArtist = openArtist,
-                actions = SongActionConfig(
-                    showRemoveFromDevice = true,
-                    showEditMetadata = true,
-                ),
-                onChanged = onChanged,
+    }
+}
+
+@Composable
+private fun SongListHeader(
+    sortOption: SongSortOption,
+    onShuffle: () -> Unit,
+    onOptionSelected: (SongSortOption) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onShuffle) {
+            Icon(
+                Icons.Default.Shuffle,
+                contentDescription = "Shuffle songs",
+                tint = Color.White,
+                modifier = Modifier.accentGradientTint()
             )
         }
+        SongSortButton(
+            scope = SongSortScope.SONGS,
+            currentOption = sortOption,
+            onOptionSelected = onOptionSelected,
+        )
     }
 }
 
@@ -154,23 +222,54 @@ internal fun FavoriteList(
         return
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(bottom = 132.dp),
-    ) {
-        itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
-            SongCard(
-                song = song,
-                player = player,
-                isCurrentSong = playerState.currentSong?.id == song.id,
-                isPlaying = playerState.isPlaying,
-                onClick = { player.playQueue(songs, index); open() },
-                preferences = preferences,
-                onOpenAlbum = openAlbum,
-                onOpenArtist = openArtist,
-                onChanged = onChanged,
-            )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val layout = classifyWindowLayout(maxWidth, maxHeight)
+        if (layout.widthClass != SonoraWidthClass.COMPACT) {
+            val gridState = rememberLazyGridState()
+            LazyVerticalGrid(
+                state = gridState,
+                columns = GridCells.Adaptive(minSize = layout.listGridMinColumnWidth),
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 132.dp),
+            ) {
+                gridItemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+                    SongCard(
+                        song = song,
+                        player = player,
+                        isCurrentSong = playerState.currentSong?.id == song.id,
+                        isPlaying = playerState.isPlaying,
+                        onClick = { player.playQueue(songs, index); open() },
+                        preferences = preferences,
+                        onOpenAlbum = openAlbum,
+                        onOpenArtist = openArtist,
+                        onChanged = onChanged,
+                    )
+                }
+            }
+        } else {
+            val listState = rememberLazyListState()
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 132.dp),
+            ) {
+                itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+                    SongCard(
+                        song = song,
+                        player = player,
+                        isCurrentSong = playerState.currentSong?.id == song.id,
+                        isPlaying = playerState.isPlaying,
+                        onClick = { player.playQueue(songs, index); open() },
+                        preferences = preferences,
+                        onOpenAlbum = openAlbum,
+                        onOpenArtist = openArtist,
+                        onChanged = onChanged,
+                    )
+                }
+            }
         }
     }
 }
@@ -249,58 +348,64 @@ internal fun AlbumList(songs: List<Song>, openAlbum: (String) -> Unit) {
     val sortedKeys = remember(albums) {
         albums.keys.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { albums.getValue(it).first().album })
     }
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(bottom = 132.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        items(sortedKeys, key = { it }) { albumKey ->
-            val tracks = albums.getValue(albumKey)
-            val albumTitle = tracks.first().album
-            val distinctArtists = tracks.map { it.artist.trim() }.distinctBy { it.lowercase() }
-            val artistLabel = if (distinctArtists.size > 1) "Various Artists" else tracks.first().artist
-            Card(
-                onClick = { openAlbum(albumTitle) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-            ) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val layout = classifyWindowLayout(maxWidth, maxHeight)
+        val gridState = rememberLazyGridState()
+        LazyVerticalGrid(
+            state = gridState,
+            columns = GridCells.Adaptive(minSize = layout.cardGridMinColumnWidth),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(bottom = 132.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(sortedKeys, key = { it }) { albumKey ->
+                val tracks = albums.getValue(albumKey)
+                val albumTitle = tracks.first().album
+                val distinctArtists = tracks.map { it.artist.trim() }.distinctBy { it.lowercase() }
+                val artistLabel =
+                    if (distinctArtists.size > 1) "Various Artists" else tracks.first().artist
+                Card(
+                    onClick = { openAlbum(albumTitle) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        SongArtworkImage(
-                            song = tracks.first(),
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            albumTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            "$artistLabel • ${songCountLabel(tracks.size)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            SongArtworkImage(
+                                song = tracks.first(),
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                albumTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                "$artistLabel • ${songCountLabel(tracks.size)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
@@ -316,59 +421,64 @@ internal fun ArtistList(songs: List<Song>, openArtist: (String) -> Unit) {
     val sortedKeys = remember(artists) {
         artists.keys.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { artists.getValue(it).first().artist })
     }
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(bottom = 132.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        items(sortedKeys, key = { it }) { artistKey ->
-            val tracks = artists.getValue(artistKey)
-            val artistTitle = tracks.first().artist
-            Card(
-                onClick = { openArtist(artistTitle) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-            ) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val layout = classifyWindowLayout(maxWidth, maxHeight)
+        val gridState = rememberLazyGridState()
+        LazyVerticalGrid(
+            state = gridState,
+            columns = GridCells.Adaptive(minSize = layout.cardGridMinColumnWidth),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(bottom = 132.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(sortedKeys, key = { it }) { artistKey ->
+                val tracks = artists.getValue(artistKey)
+                val artistTitle = tracks.first().artist
+                Card(
+                    onClick = { openArtist(artistTitle) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
+                    Column(
+                        Modifier
                             .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center,
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        tracks.firstOrNull()?.let {
-                            SongArtworkImage(
-                                song = it,
-                                modifier = Modifier.fillMaxSize(),
-                                contentDescription = "Artist artwork",
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            tracks.firstOrNull()?.let {
+                                SongArtworkImage(
+                                    song = it,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentDescription = "Artist artwork",
+                                )
+                            }
+                        }
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                artistTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                songCountLabel(tracks.size),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    }
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            artistTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            songCountLabel(tracks.size),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
                 }
             }

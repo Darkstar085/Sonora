@@ -12,16 +12,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
@@ -60,6 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,6 +79,7 @@ import com.sipun.sonora.ui.components.SonoraBackButton
 import com.sipun.sonora.ui.theme.InterFont
 import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.accentGradientTint
+import com.sipun.sonora.ui.theme.classifyWindowLayout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
@@ -146,101 +153,196 @@ fun LyricsScreen(playerController: PlayerController, onBack: () -> Unit) {
             return@Scaffold
         }
 
-        Column(
+        BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 20.dp),
+                .padding(padding),
         ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier
-                        .size(120.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center,
+            val layout = classifyWindowLayout(maxWidth, maxHeight)
+            val currentLyrics = lyrics
+
+            if (layout.useTwoPane) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
-                    SongArtworkImage(
-                        song = song,
-                        modifier = Modifier.fillMaxSize(),
-                        contentDescription = null,
+                    Column(
+                        modifier = Modifier
+                            .weight(0.36f)
+                            .widthIn(max = 320.dp)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Box(
+                            Modifier
+                                .widthIn(max = if (layout.isShortHeight) 168.dp else 230.dp)
+                                .fillMaxWidth(0.84f)
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            SongArtworkImage(
+                                song = song,
+                                modifier = Modifier.fillMaxSize(),
+                                contentDescription = null,
+                            )
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            song.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            song.artist,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    LyricsCardArea(
+                        loading = loading,
+                        currentLyrics = currentLyrics,
+                        positionMs = state.positionMs,
+                        onRetry = { retry++ },
+                        onSeek = playerController::seekTo,
+                        modifier = Modifier
+                            .weight(0.64f)
+                            .fillMaxHeight()
+                            .padding(bottom = 12.dp),
                     )
                 }
-
+            } else {
                 Column(
                     Modifier
-                        .weight(1f)
-                        .padding(start = 20.dp),
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp),
                 ) {
-                    Text(
-                        song.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        song.artist,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            val currentLyrics = lyrics
-            when {
-                loading -> Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                }
-
-                currentLyrics == null || currentLyrics.lines.isEmpty() -> Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.lyrics_unavailable),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Button(
-                        onClick = { retry++ },
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(LocalAccentBrush.current),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.Transparent,
-                            contentColor = Color.White,
-                        ),
+                    val thumbSize = if (layout.isShortHeight) 80.dp else 120.dp
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp, bottom = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.lyrics_retry))
-                    }
-                }
+                        Box(
+                            Modifier
+                                .size(thumbSize)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            SongArtworkImage(
+                                song = song,
+                                modifier = Modifier.fillMaxSize(),
+                                contentDescription = null,
+                            )
+                        }
 
-                else -> LyricsCard(
-                    lyrics = currentLyrics,
-                    positionMs = state.positionMs,
-                    onSeek = { seekMs -> playerController.seekTo(seekMs) },
-                    modifier = Modifier.weight(1f),
-                )
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .padding(start = 20.dp),
+                        ) {
+                            Text(
+                                song.title,
+                                style = if (layout.isShortHeight) {
+                                    MaterialTheme.typography.titleLarge
+                                } else {
+                                    MaterialTheme.typography.headlineMedium
+                                },
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                song.artist,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    LyricsCardArea(
+                        loading = loading,
+                        currentLyrics = currentLyrics,
+                        positionMs = state.positionMs,
+                        onRetry = { retry++ },
+                        onSeek = playerController::seekTo,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun LyricsCardArea(
+    loading: Boolean,
+    currentLyrics: Lyrics?,
+    positionMs: Long,
+    onRetry: () -> Unit,
+    onSeek: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    when {
+        loading -> Box(
+            modifier = modifier,
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        }
+
+        currentLyrics == null || currentLyrics.lines.isEmpty() -> Column(
+            modifier = modifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.lyrics_unavailable),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = onRetry,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(LocalAccentBrush.current),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = Color.White,
+                ),
+            ) {
+                Text(stringResource(R.string.lyrics_retry))
+            }
+        }
+
+        else -> LyricsCard(
+            lyrics = currentLyrics,
+            positionMs = positionMs,
+            onSeek = onSeek,
+            modifier = modifier,
+        )
     }
 }
 

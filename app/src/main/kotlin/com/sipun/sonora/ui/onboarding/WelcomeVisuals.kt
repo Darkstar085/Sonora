@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,65 +40,73 @@ import com.sipun.sonora.ui.theme.SonoraRed
 
 @Composable
 internal fun VinylVisual() {
-    Box(
-        modifier = Modifier
-            .size(280.dp)
-            .shadow(28.dp, CircleShape),
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val radius = size.minDimension * 0.42f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0xFF3A1114), Color(0xFF170F10)),
-                ),
-                radius = radius * 1.25f,
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0xFF252326), Color(0xFF080808)),
-                ),
-                radius = radius,
-            )
-            repeat(8) { index ->
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.055f),
-                    radius = radius * (0.22f + index * 0.09f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f),
-                )
-            }
-            drawCircle(color = SonoraRed, radius = radius * 0.27f)
-            drawCircle(color = Color(0xFF171214), radius = radius * 0.07f)
-        }
+        val diameter = minOf(maxWidth * 0.85f, maxHeight.takeIf { it.value > 0f } ?: 280.dp, 280.dp)
+            .coerceAtLeast(150.dp)
         Box(
             modifier = Modifier
-                .size(280.dp)
-                .border(1.dp, SonoraRed.copy(alpha = 0.35f), CircleShape),
-        )
+                .size(diameter)
+                .shadow(28.dp, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val radius = size.minDimension * 0.42f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(Color(0xFF3A1114), Color(0xFF170F10)),
+                    ),
+                    radius = radius * 1.25f,
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(Color(0xFF252326), Color(0xFF080808)),
+                    ),
+                    radius = radius,
+                )
+                repeat(8) { index ->
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.055f),
+                        radius = radius * (0.22f + index * 0.09f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f),
+                    )
+                }
+                drawCircle(color = SonoraRed, radius = radius * 0.27f)
+                drawCircle(color = Color(0xFF171214), radius = radius * 0.07f)
+            }
+            Box(
+                modifier = Modifier
+                    .size(diameter)
+                    .border(1.dp, SonoraRed.copy(alpha = 0.35f), CircleShape),
+            )
+        }
     }
 }
 
 @Composable
 internal fun LibraryVisual() {
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(260.dp),
+            .height(230.dp),
         contentAlignment = Alignment.Center,
     ) {
+        val centerWidth = minOf(maxWidth * 0.72f, 250.dp).coerceAtLeast(180.dp)
         LibraryCard(
             modifier = Modifier
-                .width(230.dp)
-                .height(190.dp)
+                .width(centerWidth * 0.92f)
+                .height(176.dp)
                 .align(Alignment.CenterStart)
-                .padding(start = 12.dp),
+                .padding(start = 10.dp),
             title = "Artists",
             icon = Icons.Rounded.MusicNote,
         )
         LibraryCard(
             modifier = Modifier
-                .width(250.dp)
-                .height(210.dp)
+                .width(centerWidth)
+                .height(196.dp)
                 .align(Alignment.Center),
             title = "Albums",
             icon = Icons.Rounded.Album,
@@ -105,8 +114,8 @@ internal fun LibraryVisual() {
         )
         LibraryCard(
             modifier = Modifier
-                .width(210.dp)
-                .height(180.dp)
+                .width(centerWidth * 0.84f)
+                .height(166.dp)
                 .align(Alignment.CenterEnd)
                 .padding(end = 8.dp),
             title = "Playlists",
@@ -130,7 +139,7 @@ internal fun LibraryCard(
         else MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = if (front) 5.dp else 1.dp,
     ) {
-        Column(Modifier.padding(18.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -138,7 +147,7 @@ internal fun LibraryCard(
                 Icon(icon, contentDescription = null, tint = SonoraRed)
                 Text(title, fontWeight = FontWeight.SemiBold)
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ArtworkTile(Color(0xFF7E1F28))
                 ArtworkTile(Color(0xFF283E61))
@@ -158,7 +167,7 @@ internal fun LibraryCard(
 internal fun ArtworkTile(color: Color) {
     Box(
         modifier = Modifier
-            .size(52.dp)
+            .size(48.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(
                 Brush.linearGradient(
@@ -170,28 +179,29 @@ internal fun ArtworkTile(color: Color) {
 
 @Composable
 internal fun PermissionVisual() {
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(250.dp),
+            .height(220.dp),
         contentAlignment = Alignment.Center,
     ) {
+        val cardSize = minOf(maxWidth * 0.62f, 200.dp).coerceAtLeast(150.dp)
         Box(
             modifier = Modifier
-                .size(210.dp)
-                .clip(RoundedCornerShape(38.dp))
+                .size(cardSize)
+                .clip(RoundedCornerShape(36.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .border(
                     1.dp,
                     MaterialTheme.colorScheme.outlineVariant,
-                    RoundedCornerShape(38.dp),
+                    RoundedCornerShape(36.dp),
                 ),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     modifier = Modifier
-                        .size(72.dp)
+                        .size(68.dp)
                         .clip(RoundedCornerShape(22.dp))
                         .background(SonoraRed.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center,
@@ -199,15 +209,15 @@ internal fun PermissionVisual() {
                     Icon(
                         Icons.Rounded.MusicNote,
                         contentDescription = null,
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(38.dp),
                         tint = SonoraRed,
                     )
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(16.dp))
                 Icon(
                     Icons.Rounded.Search,
                     contentDescription = null,
-                    modifier = Modifier.size(38.dp),
+                    modifier = Modifier.size(34.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -216,7 +226,7 @@ internal fun PermissionVisual() {
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 10.dp)
-                .size(76.dp)
+                .size(70.dp)
                 .clip(CircleShape)
                 .background(SonoraRed.copy(alpha = 0.18f))
                 .border(1.dp, SonoraRed.copy(alpha = 0.55f), CircleShape),
@@ -225,7 +235,7 @@ internal fun PermissionVisual() {
             Icon(
                 Icons.Rounded.Search,
                 contentDescription = null,
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(32.dp),
                 tint = MaterialTheme.colorScheme.onSurface,
             )
         }

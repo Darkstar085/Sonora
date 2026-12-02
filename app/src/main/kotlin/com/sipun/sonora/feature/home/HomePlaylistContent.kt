@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,7 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
@@ -29,19 +35,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sipun.sonora.R
 import com.sipun.sonora.data.preferences.SonoraPlaylist
 import com.sipun.sonora.data.preferences.SonoraPreferences
 import com.sipun.sonora.ui.theme.LocalAccentBrush
+import com.sipun.sonora.ui.theme.SonoraWidthClass
 import com.sipun.sonora.ui.theme.accentGradientTint
+import com.sipun.sonora.ui.theme.classifyWindowLayout
 
 @Composable
 internal fun PlaylistList(
@@ -52,7 +61,11 @@ internal fun PlaylistList(
 ) {
     val context = LocalContext.current
     val playlistExistsMessage = stringResource(R.string.playlist_exists)
-    var playlistToDelete by remember { mutableStateOf<SonoraPlaylist?>(null) }
+    var playlistToDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    val playlistToDelete = playlistToDeleteId?.let { targetId ->
+        playlists.firstOrNull { it.id == targetId }
+    }
+    var showCreate by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -68,7 +81,6 @@ internal fun PlaylistList(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            var showCreate by remember { mutableStateOf(false) }
             IconButton(onClick = { showCreate = true }) {
                 Icon(
                     Icons.Default.Add,
@@ -123,55 +135,40 @@ internal fun PlaylistList(
                 )
             }
         } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 132.dp),
-            ) {
-                items(playlists, key = { it.id }) { playlist ->
-                    Card(
-                        onClick = { openPlaylist(playlist.id) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val layout = classifyWindowLayout(maxWidth, maxHeight)
+                if (layout.widthClass != SonoraWidthClass.COMPACT) {
+                    val gridState = rememberLazyGridState()
+                    LazyVerticalGrid(
+                        state = gridState,
+                        columns = GridCells.Adaptive(minSize = layout.listGridMinColumnWidth),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(bottom = 132.dp),
+                        modifier = Modifier.fillMaxSize(),
                     ) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(58.dp)
-                                    .background(
-                                        LocalAccentBrush.current,
-                                        RoundedCornerShape(16.dp),
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.PlaylistPlay,
-                                    null,
-                                    tint = Color.White,
-                                )
-                            }
-                            Column(
-                                Modifier
-                                    .padding(start = 12.dp)
-                                    .weight(1f)
-                            ) {
-                                Text(playlist.name, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    playlist.songIds.size.toString() + if (playlist.songIds.size == 1) " song" else " songs",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            IconButton(onClick = { playlistToDelete = playlist }) {
-                                Icon(
-                                    Icons.Default.DeleteOutline,
-                                    stringResource(R.string.action_delete_playlist),
-                                    modifier = Modifier.accentGradientTint()
-                                )
-                            }
+                        gridItems(playlists, key = { it.id }) { playlist ->
+                            PlaylistCard(
+                                playlist = playlist,
+                                onOpen = { openPlaylist(playlist.id) },
+                                onDelete = { playlistToDeleteId = playlist.id },
+                            )
+                        }
+                    }
+                } else {
+                    val listState = rememberLazyListState()
+                    LazyColumn(
+                        state = listState,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 132.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(playlists, key = { it.id }) { playlist ->
+                            PlaylistCard(
+                                playlist = playlist,
+                                onOpen = { openPlaylist(playlist.id) },
+                                onDelete = { playlistToDeleteId = playlist.id },
+                            )
                         }
                     }
                 }
@@ -181,14 +178,14 @@ internal fun PlaylistList(
 
     playlistToDelete?.let { target ->
         AlertDialog(
-            onDismissRequest = { playlistToDelete = null },
+            onDismissRequest = { playlistToDeleteId = null },
             title = { Text(stringResource(R.string.delete_playlist_question)) },
             text = { Text(stringResource(R.string.delete_playlist_message, target.name)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         preferences.deletePlaylist(target.id)
-                        playlistToDelete = null
+                        playlistToDeleteId = null
                         onRefresh()
                     },
                 ) {
@@ -199,7 +196,7 @@ internal fun PlaylistList(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { playlistToDelete = null }) {
+                TextButton(onClick = { playlistToDeleteId = null }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
@@ -208,8 +205,69 @@ internal fun PlaylistList(
 }
 
 @Composable
+private fun PlaylistCard(
+    playlist: SonoraPlaylist,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Card(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(58.dp)
+                    .background(
+                        LocalAccentBrush.current,
+                        RoundedCornerShape(16.dp),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.PlaylistPlay,
+                    null,
+                    tint = Color.White,
+                )
+            }
+            Column(
+                Modifier
+                    .padding(start = 12.dp)
+                    .weight(1f)
+            ) {
+                Text(
+                    playlist.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    playlist.songIds.size.toString() + if (playlist.songIds.size == 1) " song" else " songs",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Default.DeleteOutline,
+                    stringResource(R.string.action_delete_playlist),
+                    modifier = Modifier.accentGradientTint()
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun CreatePlaylistDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
-    var name by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.new_playlist)) },

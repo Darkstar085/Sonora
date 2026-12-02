@@ -22,16 +22,21 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -48,6 +53,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +74,7 @@ import com.sipun.sonora.data.preferences.SonoraPreferences
 import com.sipun.sonora.data.preferences.ThemePreferences
 import com.sipun.sonora.ui.components.SonoraBackButton
 import com.sipun.sonora.ui.theme.BrushScriptFont
+import com.sipun.sonora.ui.theme.classifyWindowLayout
 
 private enum class SettingsCategory {
     APPEARANCE,
@@ -96,32 +103,72 @@ fun SettingsScreen(
     val accentGradient by themePreferences.accentGradient.collectAsStateWithLifecycle()
     val customGradientStart by themePreferences.customGradientStart.collectAsStateWithLifecycle()
     val customGradientEnd by themePreferences.customGradientEnd.collectAsStateWithLifecycle()
-    var resumePlayback by remember { mutableStateOf(playbackPreferences.resumePlayback()) }
+    var resumePlayback by rememberSaveable { mutableStateOf(playbackPreferences.resumePlayback()) }
     val gaplessPlayback by playbackPreferences.gaplessPlaybackFlow.collectAsStateWithLifecycle()
     val crossfadeSeconds by playbackPreferences.crossfadeSecondsFlow.collectAsStateWithLifecycle()
     val normalizeVolume by playbackPreferences.normalizeVolumeFlow.collectAsStateWithLifecycle()
     val keepScreenAwake by playbackPreferences.keepScreenAwakeFlow.collectAsStateWithLifecycle()
-    var showFolderDialog by remember { mutableStateOf(false) }
+    var showFolderDialog by rememberSaveable { mutableStateOf(false) }
     var mediaManagementAllowed by remember(context) {
         mutableStateOf(
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    MediaStore.canManageMedia(context),
+                    runCatching { MediaStore.canManageMedia(context) }.getOrDefault(false),
         )
     }
     var ringtoneAllowed by remember(context) {
-        mutableStateOf(Settings.System.canWrite(context))
+        mutableStateOf(runCatching { Settings.System.canWrite(context) }.getOrDefault(false))
     }
     var installUpdatesAllowed by remember(context) {
-        mutableStateOf(context.packageManager.canRequestPackageInstalls())
+        mutableStateOf(
+            runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
+        )
     }
     var batteryUnrestricted by remember(context) {
         mutableStateOf(
-            (context.getSystemService(PowerManager::class.java))
-                ?.isIgnoringBatteryOptimizations(context.packageName) == true,
+            runCatching {
+                context.getSystemService(PowerManager::class.java)
+                    ?.isIgnoringBatteryOptimizations(context.packageName) == true
+            }.getOrDefault(false),
         )
     }
     var musicPermissionAllowed by remember(context) {
         mutableStateOf(
+            runCatching {
+                ContextCompat.checkSelfPermission(
+                    context,
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        Manifest.permission.READ_MEDIA_AUDIO
+                    } else {
+                        Manifest.permission.READ_EXTERNAL_STORAGE
+                    },
+                ) == PackageManager.PERMISSION_GRANTED
+            }.getOrDefault(false),
+        )
+    }
+    var notificationPermissionAllowed by remember(context) {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                    runCatching {
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) == PackageManager.PERMISSION_GRANTED
+                    }.getOrDefault(false),
+        )
+    }
+
+    fun refreshPermissionStates() {
+        mediaManagementAllowed =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    runCatching { MediaStore.canManageMedia(context) }.getOrDefault(false)
+        ringtoneAllowed = runCatching { Settings.System.canWrite(context) }.getOrDefault(false)
+        installUpdatesAllowed =
+            runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
+        batteryUnrestricted = runCatching {
+            context.getSystemService(PowerManager::class.java)
+                ?.isIgnoringBatteryOptimizations(context.packageName) == true
+        }.getOrDefault(false)
+        musicPermissionAllowed = runCatching {
             ContextCompat.checkSelfPermission(
                 context,
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -129,42 +176,16 @@ fun SettingsScreen(
                 } else {
                     Manifest.permission.READ_EXTERNAL_STORAGE
                 },
-            ) == PackageManager.PERMISSION_GRANTED,
-        )
-    }
-    var notificationPermissionAllowed by remember(context) {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                    ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.POST_NOTIFICATIONS,
-                    ) == PackageManager.PERMISSION_GRANTED,
-        )
-    }
-
-    fun refreshPermissionStates() {
-        mediaManagementAllowed =
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    MediaStore.canManageMedia(context)
-        ringtoneAllowed = Settings.System.canWrite(context)
-        installUpdatesAllowed = context.packageManager.canRequestPackageInstalls()
-        batteryUnrestricted =
-            (context.getSystemService(PowerManager::class.java))
-                ?.isIgnoringBatteryOptimizations(context.packageName) == true
-        musicPermissionAllowed = ContextCompat.checkSelfPermission(
-            context,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                Manifest.permission.READ_MEDIA_AUDIO
-            } else {
-                Manifest.permission.READ_EXTERNAL_STORAGE
-            },
-        ) == PackageManager.PERMISSION_GRANTED
+            ) == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
         notificationPermissionAllowed =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                    ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.POST_NOTIFICATIONS,
-                    ) == PackageManager.PERMISSION_GRANTED
+                    runCatching {
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) == PackageManager.PERMISSION_GRANTED
+                    }.getOrDefault(false)
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -258,8 +279,10 @@ fun SettingsScreen(
         AppTheme.DARK -> true
     }
 
-    var selectedCategory by remember { mutableStateOf<SettingsCategory?>(null) }
-    BackHandler(enabled = selectedCategory != null) { selectedCategory = null }
+    var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedCategory = selectedCategoryName?.let { name ->
+        SettingsCategory.entries.firstOrNull { it.name == name }
+    }
 
     val appVersionName = remember(context) {
         runCatching {
@@ -267,111 +290,63 @@ fun SettingsScreen(
         }.getOrDefault("1.0")
     }
 
-    AnimatedContent(
-        targetState = selectedCategory,
-        transitionSpec = {
-            if (targetState != null) {
-                (fadeIn() + slideInHorizontally { it / 6 }) togetherWith (fadeOut() + slideOutHorizontally { -it / 6 })
-            } else {
-                (fadeIn() + slideInHorizontally { -it / 6 }) togetherWith (fadeOut() + slideOutHorizontally { it / 6 })
-            }
-        },
-        label = "settings_category",
-    ) { category ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            if (category == null) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.statusBars),
+    ) {
+        val layout = classifyWindowLayout(maxWidth, maxHeight)
+        val useTwoPane = layout.useExpandedTwoPane
+
+        BackHandler(enabled = !useTwoPane && selectedCategory != null) {
+            selectedCategoryName = null
+        }
+
+        if (useTwoPane) {
+            val activeCategory = selectedCategory ?: SettingsCategory.APPEARANCE
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp, bottom = 18.dp),
+                        .width(340.dp)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
                 ) {
-                    Text(
-                        stringResource(R.string.settings_title),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFamily = BrushScriptFont,
-                            fontSize = 34.sp,
-                            lineHeight = 40.sp,
-                        ),
+                    SettingsHubHeader()
+                    SettingsHubList(
+                        selectedCategory = activeCategory,
+                        onSelectCategory = { selectedCategoryName = it.name },
+                        onOpenFolderDialog = { showFolderDialog = true },
                     )
-                    Text(
-                        stringResource(R.string.settings_tagline),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontFamily = BrushScriptFont,
-                            fontSize = 16.sp,
-                            lineHeight = 22.sp,
-                        ),
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
+                    Spacer(Modifier.height(112.dp))
                 }
 
-                SettingsGroupedCard {
-                    SettingsHubRow(
-                        icon = Icons.Default.Palette,
-                        title = stringResource(R.string.settings_appearance),
-                        subtitle = stringResource(R.string.settings_hub_appearance_detail),
-                        onClick = { selectedCategory = SettingsCategory.APPEARANCE },
-                    )
-                    SettingsHubRow(
-                        icon = Icons.Default.MusicNote,
-                        title = stringResource(R.string.settings_hub_playback_title),
-                        subtitle = stringResource(R.string.settings_hub_playback_detail),
-                        onClick = { selectedCategory = SettingsCategory.PLAYBACK_AUDIO },
-                    )
-                    SettingsHubRow(
-                        icon = Icons.Default.FolderOff,
-                        title = stringResource(R.string.settings_excluded_folders),
-                        subtitle = stringResource(R.string.settings_excluded_folders_detail),
-                        onClick = { showFolderDialog = true },
-                    )
-                    SettingsHubRow(
-                        icon = Icons.Default.VerifiedUser,
-                        title = stringResource(R.string.settings_permissions),
-                        subtitle = stringResource(R.string.settings_hub_permissions_detail),
-                        onClick = { selectedCategory = SettingsCategory.PERMISSIONS },
-                    )
-                    SettingsHubRow(
-                        icon = Icons.Default.Info,
-                        title = stringResource(R.string.settings_about),
-                        subtitle = stringResource(R.string.settings_hub_about_detail),
-                        onClick = { selectedCategory = SettingsCategory.ABOUT },
-                    )
-                }
-                Spacer(Modifier.height(112.dp))
-            } else {
-                val categoryTitle = when (category) {
-                    SettingsCategory.APPEARANCE -> stringResource(R.string.settings_appearance)
-                    SettingsCategory.PLAYBACK_AUDIO -> stringResource(R.string.settings_hub_playback_title)
-                    SettingsCategory.PERMISSIONS -> stringResource(R.string.settings_permissions)
-                    SettingsCategory.ABOUT -> stringResource(R.string.settings_about)
-                }
-                Row(
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp, bottom = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
-                    SonoraBackButton(onClick = { selectedCategory = null })
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = categoryTitle,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-
-                when (category) {
-                    SettingsCategory.APPEARANCE -> {
-                        AppearanceSettingsSection(
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 720.dp)
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        Text(
+                            text = categoryTitle(activeCategory),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(top = 18.dp, bottom = 16.dp),
+                        )
+                        SettingsCategoryDetail(
+                            category = activeCategory,
                             themePreferences = themePreferences,
                             selectedTheme = selectedTheme,
                             pureBlack = pureBlack,
@@ -384,12 +359,6 @@ fun SettingsScreen(
                             accentGradient = accentGradient,
                             customGradientStart = customGradientStart,
                             customGradientEnd = customGradientEnd,
-                        )
-                    }
-
-                    SettingsCategory.PLAYBACK_AUDIO -> {
-                        PlaybackSettingsSection(
-                            darkTheme = darkTheme,
                             resumePlayback = resumePlayback,
                             onResumePlaybackChange = {
                                 resumePlayback = it
@@ -403,11 +372,6 @@ fun SettingsScreen(
                             onNormalizeVolumeChange = playbackPreferences::setNormalizeVolume,
                             keepScreenAwake = keepScreenAwake,
                             onKeepScreenAwakeChange = playbackPreferences::setKeepScreenAwake,
-                        )
-                    }
-
-                    SettingsCategory.PERMISSIONS -> {
-                        PermissionsSettingsSection(
                             musicPermissionAllowed = musicPermissionAllowed,
                             notificationPermissionAllowed = notificationPermissionAllowed,
                             mediaManagementAllowed = mediaManagementAllowed,
@@ -419,17 +383,108 @@ fun SettingsScreen(
                             onOpenRingtoneSettings = ::openRingtoneSettings,
                             onOpenInstallUpdatesSettings = ::openInstallPermissionSettings,
                             onOpenBatterySettings = ::openBatterySettings,
-                        )
-                    }
-
-                    SettingsCategory.ABOUT -> {
-                        AboutSettingsSection(
                             appVersionName = appVersionName,
                             onCheckForUpdates = onCheckForUpdates,
                         )
+                        Spacer(Modifier.height(112.dp))
                     }
                 }
-                Spacer(Modifier.height(112.dp))
+            }
+        } else {
+            AnimatedContent(
+                targetState = selectedCategory,
+                transitionSpec = {
+                    if (targetState != null) {
+                        (fadeIn() + slideInHorizontally { it / 6 }) togetherWith
+                                (fadeOut() + slideOutHorizontally { -it / 6 })
+                    } else {
+                        (fadeIn() + slideInHorizontally { -it / 6 }) togetherWith
+                                (fadeOut() + slideOutHorizontally { it / 6 })
+                    }
+                },
+                label = "settings_category",
+            ) { category ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Column(
+                        Modifier
+                            .widthIn(max = 680.dp)
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        if (category == null) {
+                            SettingsHubHeader()
+                            SettingsHubList(
+                                selectedCategory = null,
+                                onSelectCategory = { selectedCategoryName = it.name },
+                                onOpenFolderDialog = { showFolderDialog = true },
+                            )
+                            Spacer(Modifier.height(112.dp))
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 12.dp, bottom = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                SonoraBackButton(onClick = { selectedCategoryName = null })
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = categoryTitle(category),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                            }
+                            SettingsCategoryDetail(
+                                category = category,
+                                themePreferences = themePreferences,
+                                selectedTheme = selectedTheme,
+                                pureBlack = pureBlack,
+                                dynamicColor = dynamicColor,
+                                wallpaperSeed = wallpaperSeed,
+                                darkTheme = darkTheme,
+                                selectedPalette = selectedPalette,
+                                customColor = customColor,
+                                accentStyle = accentStyle,
+                                accentGradient = accentGradient,
+                                customGradientStart = customGradientStart,
+                                customGradientEnd = customGradientEnd,
+                                resumePlayback = resumePlayback,
+                                onResumePlaybackChange = {
+                                    resumePlayback = it
+                                    playbackPreferences.setResumePlayback(it)
+                                },
+                                gaplessPlayback = gaplessPlayback,
+                                onGaplessPlaybackChange = playbackPreferences::setGaplessPlayback,
+                                crossfadeSeconds = crossfadeSeconds,
+                                onCrossfadeChange = playbackPreferences::setCrossfadeSeconds,
+                                normalizeVolume = normalizeVolume,
+                                onNormalizeVolumeChange = playbackPreferences::setNormalizeVolume,
+                                keepScreenAwake = keepScreenAwake,
+                                onKeepScreenAwakeChange = playbackPreferences::setKeepScreenAwake,
+                                musicPermissionAllowed = musicPermissionAllowed,
+                                notificationPermissionAllowed = notificationPermissionAllowed,
+                                mediaManagementAllowed = mediaManagementAllowed,
+                                ringtoneAllowed = ringtoneAllowed,
+                                installUpdatesAllowed = installUpdatesAllowed,
+                                batteryUnrestricted = batteryUnrestricted,
+                                onRequestPermission = { setupPermissionLauncher.launch(it) },
+                                onOpenMediaManagement = ::openMediaManagementSettings,
+                                onOpenRingtoneSettings = ::openRingtoneSettings,
+                                onOpenInstallUpdatesSettings = ::openInstallPermissionSettings,
+                                onOpenBatterySettings = ::openBatterySettings,
+                                appVersionName = appVersionName,
+                                onCheckForUpdates = onCheckForUpdates,
+                            )
+                            Spacer(Modifier.height(112.dp))
+                        }
+                    }
+                }
             }
         }
     }
@@ -438,5 +493,185 @@ fun SettingsScreen(
         FolderManagementDialog(
             onDismiss = { showFolderDialog = false },
         )
+    }
+}
+
+@Composable
+private fun SettingsHubHeader() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = 18.dp),
+    ) {
+        Text(
+            stringResource(R.string.settings_title),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontFamily = BrushScriptFont,
+                fontSize = 34.sp,
+                lineHeight = 40.sp,
+            ),
+        )
+        Text(
+            stringResource(R.string.settings_tagline),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontFamily = BrushScriptFont,
+                fontSize = 16.sp,
+                lineHeight = 22.sp,
+            ),
+            modifier = Modifier.padding(top = 2.dp),
+        )
+    }
+}
+
+@Composable
+private fun SettingsHubList(
+    selectedCategory: SettingsCategory?,
+    onSelectCategory: (SettingsCategory) -> Unit,
+    onOpenFolderDialog: () -> Unit,
+) {
+    SettingsGroupedCard {
+        SettingsHubRow(
+            icon = Icons.Default.Palette,
+            title = stringResource(R.string.settings_appearance),
+            subtitle = stringResource(R.string.settings_hub_appearance_detail),
+            selected = selectedCategory == SettingsCategory.APPEARANCE,
+            onClick = { onSelectCategory(SettingsCategory.APPEARANCE) },
+        )
+        SettingsHubRow(
+            icon = Icons.Default.MusicNote,
+            title = stringResource(R.string.settings_hub_playback_title),
+            subtitle = stringResource(R.string.settings_hub_playback_detail),
+            selected = selectedCategory == SettingsCategory.PLAYBACK_AUDIO,
+            onClick = { onSelectCategory(SettingsCategory.PLAYBACK_AUDIO) },
+        )
+        SettingsHubRow(
+            icon = Icons.Default.FolderOff,
+            title = stringResource(R.string.settings_excluded_folders),
+            subtitle = stringResource(R.string.settings_excluded_folders_detail),
+            selected = false,
+            onClick = onOpenFolderDialog,
+        )
+        SettingsHubRow(
+            icon = Icons.Default.VerifiedUser,
+            title = stringResource(R.string.settings_permissions),
+            subtitle = stringResource(R.string.settings_hub_permissions_detail),
+            selected = selectedCategory == SettingsCategory.PERMISSIONS,
+            onClick = { onSelectCategory(SettingsCategory.PERMISSIONS) },
+        )
+        SettingsHubRow(
+            icon = Icons.Default.Info,
+            title = stringResource(R.string.settings_about),
+            subtitle = stringResource(R.string.settings_hub_about_detail),
+            selected = selectedCategory == SettingsCategory.ABOUT,
+            onClick = { onSelectCategory(SettingsCategory.ABOUT) },
+        )
+    }
+}
+
+@Composable
+private fun categoryTitle(category: SettingsCategory): String = when (category) {
+    SettingsCategory.APPEARANCE -> stringResource(R.string.settings_appearance)
+    SettingsCategory.PLAYBACK_AUDIO -> stringResource(R.string.settings_hub_playback_title)
+    SettingsCategory.PERMISSIONS -> stringResource(R.string.settings_permissions)
+    SettingsCategory.ABOUT -> stringResource(R.string.settings_about)
+}
+
+@Composable
+private fun SettingsCategoryDetail(
+    category: SettingsCategory,
+    themePreferences: ThemePreferences,
+    selectedTheme: AppTheme,
+    pureBlack: Boolean,
+    dynamicColor: Boolean,
+    wallpaperSeed: Color,
+    darkTheme: Boolean,
+    selectedPalette: com.sipun.sonora.data.preferences.DynamicPalette,
+    customColor: Int,
+    accentStyle: com.sipun.sonora.data.preferences.AccentStyle,
+    accentGradient: com.sipun.sonora.data.preferences.AccentGradient,
+    customGradientStart: Int,
+    customGradientEnd: Int,
+    resumePlayback: Boolean,
+    onResumePlaybackChange: (Boolean) -> Unit,
+    gaplessPlayback: Boolean,
+    onGaplessPlaybackChange: (Boolean) -> Unit,
+    crossfadeSeconds: Int,
+    onCrossfadeChange: (Int) -> Unit,
+    normalizeVolume: Boolean,
+    onNormalizeVolumeChange: (Boolean) -> Unit,
+    keepScreenAwake: Boolean,
+    onKeepScreenAwakeChange: (Boolean) -> Unit,
+    musicPermissionAllowed: Boolean,
+    notificationPermissionAllowed: Boolean,
+    mediaManagementAllowed: Boolean,
+    ringtoneAllowed: Boolean,
+    installUpdatesAllowed: Boolean,
+    batteryUnrestricted: Boolean,
+    onRequestPermission: (String) -> Unit,
+    onOpenMediaManagement: () -> Unit,
+    onOpenRingtoneSettings: () -> Unit,
+    onOpenInstallUpdatesSettings: () -> Unit,
+    onOpenBatterySettings: (Boolean) -> Unit,
+    appVersionName: String,
+    onCheckForUpdates: () -> Unit,
+) {
+    when (category) {
+        SettingsCategory.APPEARANCE -> {
+            AppearanceSettingsSection(
+                themePreferences = themePreferences,
+                selectedTheme = selectedTheme,
+                pureBlack = pureBlack,
+                dynamicColor = dynamicColor,
+                wallpaperSeed = wallpaperSeed,
+                darkTheme = darkTheme,
+                selectedPalette = selectedPalette,
+                customColor = customColor,
+                accentStyle = accentStyle,
+                accentGradient = accentGradient,
+                customGradientStart = customGradientStart,
+                customGradientEnd = customGradientEnd,
+            )
+        }
+
+        SettingsCategory.PLAYBACK_AUDIO -> {
+            PlaybackSettingsSection(
+                darkTheme = darkTheme,
+                resumePlayback = resumePlayback,
+                onResumePlaybackChange = onResumePlaybackChange,
+                gaplessPlayback = gaplessPlayback,
+                onGaplessPlaybackChange = onGaplessPlaybackChange,
+                crossfadeSeconds = crossfadeSeconds,
+                onCrossfadeChange = onCrossfadeChange,
+                normalizeVolume = normalizeVolume,
+                onNormalizeVolumeChange = onNormalizeVolumeChange,
+                keepScreenAwake = keepScreenAwake,
+                onKeepScreenAwakeChange = onKeepScreenAwakeChange,
+            )
+        }
+
+        SettingsCategory.PERMISSIONS -> {
+            PermissionsSettingsSection(
+                musicPermissionAllowed = musicPermissionAllowed,
+                notificationPermissionAllowed = notificationPermissionAllowed,
+                mediaManagementAllowed = mediaManagementAllowed,
+                ringtoneAllowed = ringtoneAllowed,
+                installUpdatesAllowed = installUpdatesAllowed,
+                batteryUnrestricted = batteryUnrestricted,
+                onRequestPermission = onRequestPermission,
+                onOpenMediaManagement = onOpenMediaManagement,
+                onOpenRingtoneSettings = onOpenRingtoneSettings,
+                onOpenInstallUpdatesSettings = onOpenInstallUpdatesSettings,
+                onOpenBatterySettings = onOpenBatterySettings,
+            )
+        }
+
+        SettingsCategory.ABOUT -> {
+            AboutSettingsSection(
+                appVersionName = appVersionName,
+                onCheckForUpdates = onCheckForUpdates,
+            )
+        }
     }
 }

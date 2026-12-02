@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
@@ -40,6 +41,7 @@ import com.sipun.sonora.ui.theme.LocalAccentBrush
 fun SonoraMiniPlayer(
     playerController: PlayerController,
     onOpenNowPlaying: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val state by playerController.state.collectAsStateWithLifecycle()
     val song = state.currentSong ?: return
@@ -53,7 +55,8 @@ fun SonoraMiniPlayer(
     ).value
 
     Surface(
-        modifier = Modifier
+        modifier = modifier
+            .widthIn(max = 560.dp)
             .fillMaxWidth()
             .animateContentSize()
             .padding(horizontal = 12.dp),
