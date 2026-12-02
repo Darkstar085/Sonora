@@ -55,6 +55,11 @@ internal fun FolderManagementDialog(
 
     var discoveredFolders by remember { mutableStateOf<List<String>>(emptyList()) }
     var excludedFolders by remember { mutableStateOf(preferences.excludedFolders()) }
+    val allFolders = remember(discoveredFolders, excludedFolders) {
+        (discoveredFolders + excludedFolders)
+            .distinct()
+            .sortedWith(String.CASE_INSENSITIVE_ORDER)
+    }
 
     LaunchedEffect(Unit) {
         discoveredFolders = repository.getAvailableFolders()
@@ -121,7 +126,7 @@ internal fun FolderManagementDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                if (discoveredFolders.isEmpty()) {
+                if (allFolders.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -141,7 +146,7 @@ internal fun FolderManagementDialog(
                             .heightIn(max = 320.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        items(discoveredFolders) { folder ->
+                        items(allFolders, key = { it }) { folder ->
                             val isExcluded = folder in excludedFolders
                             val folderName = folder.substringAfterLast('/').ifBlank { folder }
                             val displayPath =

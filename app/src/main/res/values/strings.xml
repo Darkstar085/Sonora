@@ -39,6 +39,7 @@
     <string name="settings_custom_color">Custom colour</string>
     <string name="settings_custom_color_detail">Pick a colour or adjust the hue</string>
     <string name="settings_pure_black">Pure black</string>
+    <string name="settings_pure_black_detail">Use true black surfaces in dark mode (AMOLED)</string>
     <string name="settings_permissions">Permissions</string>
     <string name="settings_permission_music">Music access</string>
     <string name="settings_permission_music_detail">Find and play music on your device.</string>
@@ -64,6 +65,7 @@
     <string name="settings_resume_playback_detail">Continue from where you left off</string>
     <string name="settings_gapless_playback">Gapless playback</string>
     <string name="settings_gapless_playback_detail">Start the next track without a pause</string>
+    <string name="settings_gapless_playback_overridden">Overridden while crossfade is active</string>
     <string name="settings_crossfade">Crossfade</string>
     <string name="settings_crossfade_off">Off</string>
     <string name="settings_crossfade_value">%1$d seconds</string>
@@ -80,6 +82,12 @@
     <string name="about_version">Version %1$s</string>
     <string name="action_create_playlist">Create playlist</string>
     <string name="action_delete_playlist">Delete playlist</string>
+    <string name="delete_playlist_question">Delete playlist?</string>
+    <string name="delete_playlist_message">&quot;%1$s&quot; will be deleted. Songs on your device will not be removed.</string>
+    <string name="playlist_exists">A playlist with this name already exists.</string>
+    <string name="action_clear_queue">Clear queue</string>
+    <string name="album_empty">No songs in this album</string>
+    <string name="artist_empty">No songs by this artist</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_close">Close</string>
     <string name="action_remove">Remove</string>

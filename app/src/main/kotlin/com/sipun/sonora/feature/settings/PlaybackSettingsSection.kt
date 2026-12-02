@@ -7,7 +7,6 @@ import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -43,8 +42,9 @@ internal fun PlaybackSettingsSection(
             title = stringResource(R.string.settings_normalization),
             subtitle = stringResource(R.string.settings_normalization_detail),
             trailing = {
-                Switch(
+                PlaybackSwitch(
                     checked = normalizeVolume,
+                    darkTheme = darkTheme,
                     onCheckedChange = onNormalizeVolumeChange,
                 )
             },
@@ -54,8 +54,9 @@ internal fun PlaybackSettingsSection(
             title = stringResource(R.string.settings_keep_screen_awake),
             subtitle = stringResource(R.string.settings_keep_screen_awake_detail),
             trailing = {
-                Switch(
+                PlaybackSwitch(
                     checked = keepScreenAwake,
+                    darkTheme = darkTheme,
                     onCheckedChange = onKeepScreenAwakeChange,
                 )
             },
@@ -75,7 +76,11 @@ internal fun PlaybackSettingsSection(
         SettingsRow(
             icon = Icons.Default.AllInclusive,
             title = stringResource(R.string.settings_gapless_playback),
-            subtitle = stringResource(R.string.settings_gapless_playback_detail),
+            subtitle = if (crossfadeSeconds > 0) {
+                stringResource(R.string.settings_gapless_playback_overridden)
+            } else {
+                stringResource(R.string.settings_gapless_playback_detail)
+            },
             trailing = {
                 PlaybackSwitch(
                     checked = gaplessPlayback,

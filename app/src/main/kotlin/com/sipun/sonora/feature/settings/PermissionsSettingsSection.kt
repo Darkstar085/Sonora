@@ -5,7 +5,6 @@ import android.os.Build
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Phone
@@ -17,7 +16,6 @@ import com.sipun.sonora.R
 @Composable
 internal fun PermissionsSettingsSection(
     musicPermissionAllowed: Boolean,
-    photoPermissionAllowed: Boolean,
     notificationPermissionAllowed: Boolean,
     mediaManagementAllowed: Boolean,
     ringtoneAllowed: Boolean,
@@ -45,15 +43,6 @@ internal fun PermissionsSettingsSection(
                         },
                     )
                 },
-            )
-        }
-        if (!photoPermissionAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            SettingsPermissionRow(
-                icon = Icons.Default.Image,
-                title = stringResource(R.string.settings_permission_photos),
-                subtitle = stringResource(R.string.settings_permission_photos_detail),
-                status = stringResource(R.string.settings_permission_allow),
-                onClick = { onRequestPermission(Manifest.permission.READ_MEDIA_IMAGES) },
             )
         }
         if (!notificationPermissionAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

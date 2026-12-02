@@ -1,5 +1,6 @@
 package com.sipun.sonora.feature.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -72,11 +74,7 @@ internal fun AppearanceSettingsSection(
                     AppTheme.LIGHT to stringResource(R.string.settings_theme_light_short),
                     AppTheme.SYSTEM to stringResource(R.string.settings_theme_system_short),
                 ).forEach { (mode, label) ->
-                    val active = if (mode == AppTheme.DARK) {
-                        selectedTheme == AppTheme.DARK || pureBlack
-                    } else {
-                        !pureBlack && selectedTheme == mode
-                    }
+                    val active = selectedTheme == mode
                     Surface(
                         modifier = Modifier
                             .weight(1f)
@@ -89,7 +87,6 @@ internal fun AppearanceSettingsSection(
                                 }
                             )
                             .clickable {
-                                themePreferences.setPureBlack(mode == AppTheme.DARK)
                                 themePreferences.setTheme(mode)
                             },
                         shape = RoundedCornerShape(50),
@@ -109,6 +106,20 @@ internal fun AppearanceSettingsSection(
                     }
                 }
             }
+        }
+
+        AnimatedVisibility(visible = darkTheme) {
+            SettingsRow(
+                icon = Icons.Default.DarkMode,
+                title = stringResource(R.string.settings_pure_black),
+                subtitle = stringResource(R.string.settings_pure_black_detail),
+                trailing = {
+                    Switch(
+                        checked = pureBlack,
+                        onCheckedChange = themePreferences::setPureBlack,
+                    )
+                },
+            )
         }
 
         SettingsRow(

@@ -20,10 +20,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,92 +30,55 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.AllInclusive
-import androidx.compose.material.icons.filled.BatteryFull
-import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FolderOff
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.rememberLottieComposition
 import com.sipun.sonora.R
 import com.sipun.sonora.data.preferences.AppTheme
 import com.sipun.sonora.data.preferences.SonoraPreferences
 import com.sipun.sonora.data.preferences.ThemePreferences
 import com.sipun.sonora.ui.components.SonoraBackButton
 import com.sipun.sonora.ui.theme.BrushScriptFont
-import com.sipun.sonora.ui.theme.LocalAccentBrush
-import com.sipun.sonora.ui.theme.accentGradientTint
 
 private enum class SettingsCategory {
     APPEARANCE,
     PLAYBACK_AUDIO,
-    EXCLUDED_FOLDERS,
     PERMISSIONS,
     ABOUT,
 }
 
 @Composable
 fun SettingsScreen(
+    onBack: () -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -137,14 +98,11 @@ fun SettingsScreen(
     val customGradientStart by themePreferences.customGradientStart.collectAsStateWithLifecycle()
     val customGradientEnd by themePreferences.customGradientEnd.collectAsStateWithLifecycle()
     var resumePlayback by remember { mutableStateOf(playbackPreferences.resumePlayback()) }
-    var gaplessPlayback by remember { mutableStateOf(playbackPreferences.gaplessPlayback()) }
-    var crossfadeSeconds by remember { mutableIntStateOf(playbackPreferences.crossfadeSeconds()) }
-    var normalizeVolume by remember { mutableStateOf(playbackPreferences.normalizeVolume()) }
-    var keepScreenAwake by remember { mutableStateOf(playbackPreferences.keepScreenAwake()) }
-    var showThemeDialog by remember { mutableStateOf(false) }
-    var showSonoraDialog by remember { mutableStateOf(false) }
+    val gaplessPlayback by playbackPreferences.gaplessPlaybackFlow.collectAsStateWithLifecycle()
+    val crossfadeSeconds by playbackPreferences.crossfadeSecondsFlow.collectAsStateWithLifecycle()
+    val normalizeVolume by playbackPreferences.normalizeVolumeFlow.collectAsStateWithLifecycle()
+    val keepScreenAwake by playbackPreferences.keepScreenAwakeFlow.collectAsStateWithLifecycle()
     var showFolderDialog by remember { mutableStateOf(false) }
-    var showSupportSheet by remember { mutableStateOf(false) }
     var mediaManagementAllowed by remember(context) {
         mutableStateOf(
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -155,10 +113,7 @@ fun SettingsScreen(
         mutableStateOf(Settings.System.canWrite(context))
     }
     var installUpdatesAllowed by remember(context) {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-                    context.packageManager.canRequestPackageInstalls(),
-        )
+        mutableStateOf(context.packageManager.canRequestPackageInstalls())
     }
     var batteryUnrestricted by remember(context) {
         mutableStateOf(
@@ -178,22 +133,6 @@ fun SettingsScreen(
             ) == PackageManager.PERMISSION_GRANTED,
         )
     }
-    var photoPermissionAllowed by remember(context) {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                    ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.READ_MEDIA_IMAGES,
-                    ) == PackageManager.PERMISSION_GRANTED ||
-                    (
-                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-                                    ContextCompat.checkSelfPermission(
-                                        context,
-                                        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
-                                    ) == PackageManager.PERMISSION_GRANTED
-                            ),
-        )
-    }
     var notificationPermissionAllowed by remember(context) {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -209,9 +148,7 @@ fun SettingsScreen(
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                     MediaStore.canManageMedia(context)
         ringtoneAllowed = Settings.System.canWrite(context)
-        installUpdatesAllowed =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-                    context.packageManager.canRequestPackageInstalls()
+        installUpdatesAllowed = context.packageManager.canRequestPackageInstalls()
         batteryUnrestricted =
             (context.getSystemService(PowerManager::class.java))
                 ?.isIgnoringBatteryOptimizations(context.packageName) == true
@@ -223,19 +160,6 @@ fun SettingsScreen(
                 Manifest.permission.READ_EXTERNAL_STORAGE
             },
         ) == PackageManager.PERMISSION_GRANTED
-        photoPermissionAllowed =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                    ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.READ_MEDIA_IMAGES,
-                    ) == PackageManager.PERMISSION_GRANTED ||
-                    (
-                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-                                    ContextCompat.checkSelfPermission(
-                                        context,
-                                        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
-                                    ) == PackageManager.PERMISSION_GRANTED
-                            )
         notificationPermissionAllowed =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                     ContextCompat.checkSelfPermission(
@@ -248,7 +172,7 @@ fun SettingsScreen(
     var wallpaperSeed by remember(context) { mutableStateOf(Color(0xFFE92B2B)) }
 
     DisposableEffect(context, dynamicColor) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1 || !dynamicColor) {
+        if (!dynamicColor) {
             onDispose { }
         } else {
             wallpaperSeed = readWallpaperSeed(context)
@@ -302,7 +226,6 @@ fun SettingsScreen(
     }
 
     fun openInstallPermissionSettings() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         runCatching {
             context.startActivity(
                 Intent(
@@ -330,31 +253,15 @@ fun SettingsScreen(
         }
     }
 
-    val darkTheme = pureBlack || when (selectedTheme) {
-        AppTheme.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+    val darkTheme = when (selectedTheme) {
+        AppTheme.SYSTEM -> isSystemInDarkTheme()
         AppTheme.LIGHT -> false
         AppTheme.DARK -> true
-    }
-
-    val themeLabel = if (pureBlack) {
-        stringResource(R.string.settings_pure_black)
-    } else {
-        when (selectedTheme) {
-            AppTheme.LIGHT -> stringResource(R.string.settings_theme_light)
-            AppTheme.DARK -> stringResource(R.string.settings_theme_dark)
-            AppTheme.SYSTEM -> stringResource(R.string.settings_theme_device_default)
-        }
     }
 
     var selectedCategory by remember { mutableStateOf<SettingsCategory?>(null) }
     BackHandler(enabled = selectedCategory != null) { selectedCategory = null }
 
-    val grantedPermissionsCount = listOf(
-        mediaManagementAllowed,
-        ringtoneAllowed,
-        installUpdatesAllowed,
-        batteryUnrestricted,
-    ).count { it }
     val appVersionName = remember(context) {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
@@ -381,26 +288,35 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             if (category == null) {
-                Column(Modifier.padding(top = 20.dp, bottom = 18.dp)) {
-                    Text(
-                        stringResource(R.string.settings_title),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFamily = BrushScriptFont,
-                            fontSize = 34.sp,
-                            lineHeight = 40.sp,
-                        ),
-                    )
-                    Text(
-                        stringResource(R.string.settings_tagline),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontFamily = BrushScriptFont,
-                            fontSize = 16.sp,
-                            lineHeight = 22.sp,
-                        ),
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp, bottom = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SonoraBackButton(onClick = onBack)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            stringResource(R.string.settings_title),
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontFamily = BrushScriptFont,
+                                fontSize = 34.sp,
+                                lineHeight = 40.sp,
+                            ),
+                        )
+                        Text(
+                            stringResource(R.string.settings_tagline),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = BrushScriptFont,
+                                fontSize = 16.sp,
+                                lineHeight = 22.sp,
+                            ),
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
                 }
 
                 SettingsGroupedCard {
@@ -420,7 +336,7 @@ fun SettingsScreen(
                         icon = Icons.Default.FolderOff,
                         title = stringResource(R.string.settings_excluded_folders),
                         subtitle = stringResource(R.string.settings_excluded_folders_detail),
-                        onClick = { selectedCategory = SettingsCategory.EXCLUDED_FOLDERS },
+                        onClick = { showFolderDialog = true },
                     )
                     SettingsHubRow(
                         icon = Icons.Default.VerifiedUser,
@@ -440,7 +356,6 @@ fun SettingsScreen(
                 val categoryTitle = when (category) {
                     SettingsCategory.APPEARANCE -> stringResource(R.string.settings_appearance)
                     SettingsCategory.PLAYBACK_AUDIO -> stringResource(R.string.settings_hub_playback_title)
-                    SettingsCategory.EXCLUDED_FOLDERS -> stringResource(R.string.settings_excluded_folders)
                     SettingsCategory.PERMISSIONS -> stringResource(R.string.settings_permissions)
                     SettingsCategory.ABOUT -> stringResource(R.string.settings_about)
                 }
@@ -487,38 +402,19 @@ fun SettingsScreen(
                                 playbackPreferences.setResumePlayback(it)
                             },
                             gaplessPlayback = gaplessPlayback,
-                            onGaplessPlaybackChange = {
-                                gaplessPlayback = it
-                                playbackPreferences.setGaplessPlayback(it)
-                            },
+                            onGaplessPlaybackChange = playbackPreferences::setGaplessPlayback,
                             crossfadeSeconds = crossfadeSeconds,
-                            onCrossfadeChange = {
-                                crossfadeSeconds = it
-                                playbackPreferences.setCrossfadeSeconds(it)
-                            },
+                            onCrossfadeChange = playbackPreferences::setCrossfadeSeconds,
                             normalizeVolume = normalizeVolume,
-                            onNormalizeVolumeChange = {
-                                normalizeVolume = it
-                                playbackPreferences.setNormalizeVolume(it)
-                            },
+                            onNormalizeVolumeChange = playbackPreferences::setNormalizeVolume,
                             keepScreenAwake = keepScreenAwake,
-                            onKeepScreenAwakeChange = {
-                                keepScreenAwake = it
-                                playbackPreferences.setKeepScreenAwake(it)
-                            },
-                        )
-                    }
-
-                    SettingsCategory.EXCLUDED_FOLDERS -> {
-                        ExcludedFoldersSection(
-                            onOpenFolderDialog = { showFolderDialog = true },
+                            onKeepScreenAwakeChange = playbackPreferences::setKeepScreenAwake,
                         )
                     }
 
                     SettingsCategory.PERMISSIONS -> {
                         PermissionsSettingsSection(
                             musicPermissionAllowed = musicPermissionAllowed,
-                            photoPermissionAllowed = photoPermissionAllowed,
                             notificationPermissionAllowed = notificationPermissionAllowed,
                             mediaManagementAllowed = mediaManagementAllowed,
                             ringtoneAllowed = ringtoneAllowed,
@@ -546,7 +442,7 @@ fun SettingsScreen(
 
     if (showFolderDialog) {
         FolderManagementDialog(
-            onDismiss = { showFolderDialog = false }
+            onDismiss = { showFolderDialog = false },
         )
-}
+    }
 }

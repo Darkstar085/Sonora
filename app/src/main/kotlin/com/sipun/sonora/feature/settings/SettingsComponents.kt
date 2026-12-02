@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,25 +50,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import com.airbnb.lottie.LottieProperty
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.animateLottieCompositionAsState
-import com.airbnb.lottie.compose.rememberLottieComposition
-import com.airbnb.lottie.compose.rememberLottieDynamicProperties
-import com.airbnb.lottie.compose.rememberLottieDynamicProperty
-import com.sipun.sonora.BuildConfig
 import com.sipun.sonora.R
-import com.sipun.sonora.ui.theme.accentGradientTint
 import com.sipun.sonora.data.preferences.DynamicPalette
-import com.sipun.sonora.ui.theme.BrushScriptFont
 import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.WallpaperPalette
+import com.sipun.sonora.ui.theme.accentGradientTint
 import com.sipun.sonora.ui.theme.wallpaperPalette
 
 @Composable
@@ -296,14 +287,16 @@ internal fun CustomColorSelector(
         FloatArray(3).also { android.graphics.Color.colorToHSV(customGradientEnd, it) }
     }
     var customStartHue by remember(showCustomGradientEditor, customGradientStart) {
-        mutableStateOf(
-            startHsv[0]
-        )
+        mutableFloatStateOf(startHsv[0])
+    }
+    var customStartValue by remember(showCustomGradientEditor, customGradientStart) {
+        mutableFloatStateOf(startHsv[2].coerceIn(0.2f, 1f))
     }
     var customEndHue by remember(showCustomGradientEditor, customGradientEnd) {
-        mutableStateOf(
-            endHsv[0]
-        )
+        mutableFloatStateOf(endHsv[0])
+    }
+    var customEndValue by remember(showCustomGradientEditor, customGradientEnd) {
+        mutableFloatStateOf(endHsv[2].coerceIn(0.2f, 1f))
     }
     val hueColors = remember {
         (0..360 step 30).map { Color.hsv(it.toFloat(), 0.78f, 0.92f) }
@@ -489,8 +482,8 @@ internal fun CustomColorSelector(
                 }
             }
             if (showCustomGradientEditor) {
-                val startColor = Color.hsv(customStartHue, 0.85f, 0.95f)
-                val endColor = Color.hsv(customEndHue, 0.85f, 0.95f)
+                val startColor = Color.hsv(customStartHue, 0.85f, customStartValue)
+                val endColor = Color.hsv(customEndHue, 0.85f, customEndValue)
                 AlertDialog(
                     onDismissRequest = { showCustomGradientEditor = false },
                     title = { Text("Custom gradient") },
@@ -510,7 +503,7 @@ internal fun CustomColorSelector(
                                         )
                                     ),
                             )
-                            Text("Start color", style = MaterialTheme.typography.labelMedium)
+                            Text("Start hue", style = MaterialTheme.typography.labelMedium)
                             Slider(
                                 value = customStartHue,
                                 onValueChange = { customStartHue = it },
@@ -520,11 +513,31 @@ internal fun CustomColorSelector(
                                     activeTrackColor = startColor
                                 ),
                             )
-                            Text("End color", style = MaterialTheme.typography.labelMedium)
+                            Text("Start brightness", style = MaterialTheme.typography.labelMedium)
+                            Slider(
+                                value = customStartValue,
+                                onValueChange = { customStartValue = it },
+                                valueRange = 0.2f..1f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = startColor,
+                                    activeTrackColor = startColor
+                                ),
+                            )
+                            Text("End hue", style = MaterialTheme.typography.labelMedium)
                             Slider(
                                 value = customEndHue,
                                 onValueChange = { customEndHue = it },
                                 valueRange = 0f..360f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = endColor,
+                                    activeTrackColor = endColor
+                                ),
+                            )
+                            Text("End brightness", style = MaterialTheme.typography.labelMedium)
+                            Slider(
+                                value = customEndValue,
+                                onValueChange = { customEndValue = it },
+                                valueRange = 0.2f..1f,
                                 colors = SliderDefaults.colors(
                                     thumbColor = endColor,
                                     activeTrackColor = endColor
@@ -754,252 +767,15 @@ internal fun PaletteCard(
 internal fun readWallpaperSeed(context: android.content.Context): Color =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         androidx.compose.material3.dynamicLightColorScheme(context).primary
-    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+    } else {
         WallpaperManager.getInstance(context)
             .getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
             ?.primaryColor
             ?.let { Color(it.toArgb()) }
             ?: Color(0xFFE92B2B)
-    } else {
-        Color(0xFFE92B2B)
     }
 
 internal const val SONORA_REPOSITORY = "https://github.com/Darkstar085/Sonora"
-
-@Composable
-internal fun SonoraAboutDialog(
-    onDismiss: () -> Unit,
-    onCheckForUpdates: () -> Unit,
-) {
-    val composition by rememberLottieComposition(
-        LottieCompositionSpec.RawRes(R.raw.about_sound_wave),
-    )
-    val progress by animateLottieCompositionAsState(
-        composition = composition,
-        iterations = Int.MAX_VALUE,
-    )
-    val loveComposition by rememberLottieComposition(
-        LottieCompositionSpec.RawRes(R.raw.love),
-    )
-    val loveProgress by animateLottieCompositionAsState(
-        composition = loveComposition,
-        iterations = Int.MAX_VALUE,
-    )
-
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            shape = RoundedCornerShape(30.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 0.dp,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp, vertical = 18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Surface(
-                    modifier = Modifier.size(72.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        androidx.compose.foundation.Image(
-                            painter = painterResource(R.drawable.sonora_icon_foreground_art),
-                            contentDescription = stringResource(R.string.about_sonora),
-                            modifier = Modifier.size(54.dp),
-                        )
-                    }
-                }
-
-                Text(
-                    text = stringResource(R.string.about_sonora),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-
-                Text(
-                    text = stringResource(R.string.about_sonora_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-
-                val animationColor = MaterialTheme.colorScheme.primary.toArgb()
-                val dynamicProperties = rememberLottieDynamicProperties(
-                    rememberLottieDynamicProperty(
-                        property = LottieProperty.COLOR,
-                        value = animationColor,
-                        "**",
-                        "Fill 1",
-                    ),
-                )
-
-                LottieAnimation(
-                    composition = composition,
-                    progress = { progress },
-                    dynamicProperties = dynamicProperties,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(132.dp)
-                        .padding(top = 14.dp),
-                )
-
-                Surface(
-                    modifier = Modifier
-                        .padding(top = 8.dp)
-                        .clickable(onClick = onCheckForUpdates),
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.padding(top = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.about_made_with_prefix),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    LottieAnimation(
-                        composition = loveComposition,
-                        progress = { loveProgress },
-                        modifier = Modifier.size(34.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.about_made_with_suffix),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun ThemeOption(
-    title: String,
-    icon: ImageVector,
-    description: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.07f)
-        } else {
-            Color.Transparent
-        },
-        border = BorderStroke(
-            if (selected) 1.5.dp else 1.dp,
-            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(
-                alpha = 0.45f
-            ),
-        ),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                modifier = Modifier.size(44.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        icon,
-                        contentDescription = null,
-                        tint = Color.White
-                    )
-                }
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 14.dp),
-            ) {
-                Text(
-                    text = title,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = description,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 3.dp),
-                )
-            }
-            if (selected) {
-                Surface(
-                    modifier = Modifier.size(26.dp),
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primary,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Default.Check,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(17.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Text(
-        title,
-        color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.titleLarge.copy(
-            fontFamily = BrushScriptFont,
-            fontSize = 22.sp,
-            lineHeight = 30.sp
-        ),
-        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp, top = 8.dp)
-    )
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.18f),
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    ) {
-        Column(content = content)
-    }
-}
 
 @Composable
 internal fun SettingsRow(
@@ -1050,53 +826,53 @@ internal fun SettingsRow(
 
 @Composable
 internal fun SettingsHubRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
 ) {
-    androidx.compose.foundation.layout.Row(
-        modifier = androidx.compose.ui.Modifier
+    Row(
+        modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-            color = androidx.compose.ui.graphics.Color.Transparent,
-            modifier = androidx.compose.ui.Modifier
+            shape = RoundedCornerShape(14.dp),
+            color = Color.Transparent,
+            modifier = Modifier
                 .size(44.dp)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
-                .background(com.sipun.sonora.ui.theme.LocalAccentBrush.current, alpha = 0.14f),
+                .clip(RoundedCornerShape(14.dp))
+                .background(LocalAccentBrush.current, alpha = 0.14f),
         ) {
-            androidx.compose.foundation.layout.Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+            Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    modifier = androidx.compose.ui.Modifier
+                    modifier = Modifier
                         .size(22.dp)
                         .accentGradientTint(),
                 )
             }
         }
-        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(14.dp))
-        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.weight(1f)) {
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = androidx.compose.ui.Modifier.padding(top = 2.dp),
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
     }
@@ -1104,16 +880,16 @@ internal fun SettingsHubRow(
 
 @Composable
 internal fun SettingsGroupedCard(
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
-        modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 0.dp,
     ) {
-        androidx.compose.foundation.layout.Column(
-            modifier = androidx.compose.ui.Modifier
+        Column(
+            modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 6.dp),
             content = content,

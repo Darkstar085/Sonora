@@ -146,7 +146,7 @@ fun SonoraTheme(
     }
 
     androidx.compose.runtime.DisposableEffect(context, dynamicColor) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1 || !dynamicColor) onDispose { }
+        if (!dynamicColor) onDispose { }
         else {
             val manager = WallpaperManager.getInstance(context)
             val listener = WallpaperManager.OnColorsChangedListener { colors, which ->
@@ -159,7 +159,7 @@ fun SonoraTheme(
         }
     }
 
-    val darkTheme = pureBlack || when (selectedTheme) {
+    val darkTheme = when (selectedTheme) {
         AppTheme.SYSTEM -> isSystemInDarkTheme()
         AppTheme.LIGHT -> false
         AppTheme.DARK -> true
@@ -220,41 +220,33 @@ fun SonoraTheme(
         )
     } else null
 
-    val usePureBlack = pureBlack || selectedTheme == AppTheme.DARK
+    val usePureBlack = pureBlack && darkTheme
+    val computedOnPrimary = if (accentColor.luminance() > 0.5f) Color.Black else Color.White
     val colorScheme = when {
-        usePureBlack -> (dynamicScheme ?: SonoraPureBlackColors).copy(
-            primary = if (dynamicScheme != null) {
-                dynamicScheme.primary
-            } else {
-                accentColor
-            },
-            onPrimary = if ((dynamicScheme?.primary ?: accentColor).luminance() > 0.5f) Color.Black else Color.White,
-            primaryContainer = if (dynamicScheme != null) {
-                dynamicScheme.primaryContainer
-            } else {
-                accentColor.copy(alpha = 0.35f)
-            },
-            onPrimaryContainer = if (dynamicScheme != null) {
-                dynamicScheme.onPrimaryContainer
-            } else {
-                accentColor
-            },
-            background = Color.Black,
-            onBackground = Color(0xFFF5F5F5),
-            surface = Color(0xFF121212),
-            onSurface = Color(0xFFF5F5F5),
-            surfaceVariant = Color(0xFF181818),
-            onSurfaceVariant = Color(0xFFBDBDBD),
-            surfaceContainerLow = Color(0xFF121212),
-            surfaceContainer = Color(0xFF121212),
-            surfaceContainerHigh = Color(0xFF121212),
-            surfaceContainerHighest = Color(0xFF121212),
-            outline = Color(0xFF3A3A3A),
-        )
+        usePureBlack -> {
+            val effectivePrimary = dynamicScheme?.primary ?: accentColor
+            (dynamicScheme ?: SonoraPureBlackColors).copy(
+                primary = effectivePrimary,
+                onPrimary = if (effectivePrimary.luminance() > 0.5f) Color.Black else Color.White,
+                primaryContainer = dynamicScheme?.primaryContainer ?: accentColor.copy(alpha = 0.35f),
+                onPrimaryContainer = dynamicScheme?.onPrimaryContainer ?: accentColor,
+                background = Color.Black,
+                onBackground = Color(0xFFF5F5F5),
+                surface = Color(0xFF121212),
+                onSurface = Color(0xFFF5F5F5),
+                surfaceVariant = Color(0xFF181818),
+                onSurfaceVariant = Color(0xFFBDBDBD),
+                surfaceContainerLow = Color(0xFF121212),
+                surfaceContainer = Color(0xFF121212),
+                surfaceContainerHigh = Color(0xFF121212),
+                surfaceContainerHighest = Color(0xFF121212),
+                outline = Color(0xFF3A3A3A),
+            )
+        }
 
         dynamicScheme != null -> dynamicScheme.copy(
             primary = accentColor,
-            onPrimary = Color.White,
+            onPrimary = computedOnPrimary,
             primaryContainer = accentColor.copy(alpha = if (darkTheme) 0.35f else 0.12f),
             onPrimaryContainer = if (darkTheme) accentColor else Color.Black,
             secondary = accentColor,
@@ -263,14 +255,14 @@ fun SonoraTheme(
 
         darkTheme -> SonoraDarkColors.copy(
             primary = accentColor,
-            onPrimary = Color.White,
+            onPrimary = computedOnPrimary,
             primaryContainer = accentColor.copy(alpha = 0.35f),
             onPrimaryContainer = accentColor,
         )
 
         else -> SonoraLightColors.copy(
             primary = accentColor,
-            onPrimary = Color.White,
+            onPrimary = computedOnPrimary,
             primaryContainer = accentColor.copy(alpha = 0.12f),
             onPrimaryContainer = accentColor,
         )
@@ -297,12 +289,10 @@ fun SonoraTheme(
 private fun readWallpaperSeed(context: android.content.Context): Color =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         androidx.compose.material3.dynamicLightColorScheme(context).primary
-    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+    } else {
         WallpaperManager.getInstance(context)
             .getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
             ?.primaryColor
             ?.let { Color(it.toArgb()) }
             ?: Color(0xFFE92B2B)
-    } else {
-        Color(0xFFE92B2B)
     }

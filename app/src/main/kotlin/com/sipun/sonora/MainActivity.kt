@@ -49,7 +49,6 @@ class MainActivity : ComponentActivity() {
     private var pendingAudioUri by mutableStateOf<Uri?>(null)
     private val updateCheckRequested = mutableStateOf(false)
     private val updateNotificationRequested = mutableStateOf(false)
-    private var batteryOptimizationPromptRequested = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,7 +95,7 @@ class MainActivity : ComponentActivity() {
         var showExplanation by remember { mutableStateOf(false) }
 
         LaunchedEffect(permissionGranted) {
-            if (permissionGranted) requestBatteryOptimizationExemption()
+            if (permissionGranted) requestBatteryOptimizationExemption(onboardingPreferences)
         }
 
         val launcher = rememberLauncherForActivityResult(
@@ -192,23 +191,29 @@ class MainActivity : ComponentActivity() {
 
     private fun handleAudioIntent(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW || intent.data == null) return
-        if (intent.resolveTypeIfNeeded(contentResolver)?.startsWith("audio/") != true) return
+        val mimeType = intent.resolveTypeIfNeeded(contentResolver)
+        if (mimeType?.startsWith("audio/") != true && mimeType != "application/ogg") return
         pendingAudioUri = intent.data
     }
 
-    private fun requestBatteryOptimizationExemption() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || batteryOptimizationPromptRequested) return
+    private fun requestBatteryOptimizationExemption(onboardingPreferences: OnboardingPreferences) {
+        if (onboardingPreferences.hasPromptedBatteryOptimization()) return
 
         val powerManager = getSystemService(PowerManager::class.java) ?: return
-        if (powerManager.isIgnoringBatteryOptimizations(packageName)) return
+        if (powerManager.isIgnoringBatteryOptimizations(packageName)) {
+            onboardingPreferences.setBatteryOptimizationPrompted()
+            return
+        }
 
-        batteryOptimizationPromptRequested = true
-        startActivity(
-            Intent(
-                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                Uri.parse("package:" + packageName),
-            ),
-        )
+        onboardingPreferences.setBatteryOptimizationPrompted()
+        runCatching {
+            startActivity(
+                Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + packageName),
+                ),
+            )
+        }
     }
 
     private fun handleUpdateIntent(intent: Intent?) {
