@@ -58,7 +58,6 @@ A beautiful, privacy-friendly music player for Android, built around your local 
 
 <p align="center">
   <img src=".github/assets/settings.png" width="31%" alt="Sonora settings">
-  <img src=".github/assets/settings_2.png" width="31%" alt="Sonora more settings">
   <img src=".github/assets/about.png" width="31%" alt="Sonora About screen">
 </p>
 
@@ -137,18 +136,18 @@ below.
 
 | Area               | Technology                   |
 |--------------------|------------------------------|
-| Language           | Kotlin 2.4.10                |
+| Language           | Kotlin 2.5.0                 |
 | UI                 | Jetpack Compose              |
 | Design             | Material 3 / M3 Expressive   |
 | Android foundation | AndroidX                     |
 | Navigation         | Navigation Compose 2.10.2    |
 | Playback           | AndroidX Media3 1.11.1       |
-| Background work    | WorkManager 2.11.2           |
+| Background work    | WorkManager 2.12.0           |
 | Image loading      | Coil 3.6.3                   |
 | Lyrics             | LRCLIB                       |
 | Metadata           | jaudiotagger-kt 1.0.1        |
-| Serialization      | Kotlinx Serialization 1.11.0 |
-| Build              | Gradle + AGP 9.4.0           |
+| Serialization      | Kotlinx Serialization 1.13.0 |
+| Build              | Gradle 9.9.3 + AGP 9.5.3     |
 | Java               | Java 17                      |
 | Minimum Android    | Android 10 / API 29          |
 | Compile / Target   | Android API 37               |

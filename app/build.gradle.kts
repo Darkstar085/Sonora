@@ -20,8 +20,8 @@ android {
         applicationId = "com.sipun.sonora"
         minSdk = 29
         targetSdk = 37
-        versionCode = 301
-        versionName = "3.1"
+        versionCode = 302
+        versionName = "3.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
