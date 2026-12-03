@@ -20,7 +20,31 @@ total=$(
     /tmp/sonora-releases.json
 )
 
+kotlin_version=$(
+  awk '
+    /^\[versions\]$/ { in_versions=1; next }
+    /^\[/ { in_versions=0 }
+    in_versions && $1 == "kotlin" && $2 == "=" {
+      gsub(/"/, "", $3)
+      print $3
+      exit
+    }
+  ' gradle/libs.versions.toml
+)
+
+if [[ ! "$kotlin_version" =~ ^[0-9]+(\.[0-9]+){1,3}([.-][A-Za-z0-9.-]+)?$ ]]; then
+  echo "Could not read a valid Kotlin version from gradle/libs.versions.toml" >&2
+  exit 1
+fi
+
 mkdir -p .github/badges
+
+jq -n --arg version "$kotlin_version" '{
+  schemaVersion: 1,
+  label: "Kotlin",
+  message: $version,
+  color: "7F52FF"
+}' > .github/badges/kotlin.json
 
 jq -n --arg total "$total" '{
   schemaVersion: 1,

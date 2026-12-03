@@ -79,33 +79,46 @@ def verify():
     run([str(signers[-1]), "verify", "--verbose", str(target)])
 
 
-def previous_tags():
-    repo = os.environ["GITHUB_REPOSITORY"]
-    tags = output(
-        [
-            "gh",
-            "release",
-            "list",
-            "--repo",
-            repo,
-            "--limit",
-            "100",
-            "--json",
-            "tagName,isPrerelease",
-            "--jq",
-            ".[] | select(.isPrerelease == false) | .tagName",
-        ]
-    ).splitlines()
-    return [t for t in tags if re.match(r"^v\d+\.\d+\.\d+", t)]
+def previous_version():
+    tags = output(["git", "tag", "--sort=-version:refname", "--list", "v*"]).splitlines()
+    version_tags = [
+        tag
+        for tag in tags
+        if re.fullmatch(r"v\d+(?:\.\d+){1,3}(?:[-+][0-9A-Za-z.-]+)?", tag)
+    ]
+    if not version_tags:
+        return "", ""
+
+    previous_tag = version_tags[0]
+    return previous_tag[1:], previous_tag
+
+
+def split_messages(lines, max_chars=3300):
+    chunks = []
+    current = []
+    current_length = 0
+
+    for line in lines:
+        parts = [line[index:index + max_chars] for index in range(0, len(line), max_chars)] or [""]
+        for part in parts:
+            if current and current_length + len(part) + 1 > max_chars:
+                chunks.append("\n".join(current))
+                current = []
+                current_length = 0
+            current.append(part)
+            current_length += len(part) + 1
+
+    if current:
+        chunks.append("\n".join(current))
+    return chunks
 
 
 def notes():
     version, tag, _ = version_info()
-    tags = [item for item in previous_tags() if item != tag]
-    previous = tags[0] if tags else ""
+    previous, previous_tag = previous_version()
     release_notes = ["## What's new", ""]
 
-    range_value = f"{previous}..HEAD" if previous else "HEAD"
+    range_value = f"{previous_tag}..HEAD" if previous_tag else "HEAD"
     commits = output(
         ["git", "log", range_value, "--no-merges", "--pretty=format:%s"]
     ).splitlines()
@@ -120,11 +133,11 @@ def notes():
         seen.add(text)
         release_notes.append(f"- {text[:1].upper()}{text[1:]}")
 
-    if previous:
+    if previous_tag:
         release_notes.extend(
             [
                 "",
-                f"**Full Changelog:** https://github.com/{os.environ['GITHUB_REPOSITORY']}/compare/{previous}...{tag}",
+                f"**Full Changelog:** https://github.com/{os.environ['GITHUB_REPOSITORY']}/compare/{previous_tag}...{tag}",
             ]
         )
 
@@ -224,8 +237,7 @@ def notify():
 
     version, tag, _ = version_info()
     repo = os.environ["GITHUB_REPOSITORY"]
-    tags = [item for item in previous_tags() if item != tag]
-    prev_version = tags[0].lstrip("v") if tags else ""
+    prev_version, _ = previous_version()
     version_line = (
         f"<code>{html.escape(prev_version)}</code> ➜ <code>{html.escape(version)}</code>"
         if prev_version
@@ -244,12 +256,13 @@ def notify():
                     continue
                 bullets.append(f"• {html.escape(item)}")
 
-    max_bullets = 8
-    if len(bullets) > max_bullets:
-        extra = len(bullets) - max_bullets
-        bullets = bullets[:max_bullets] + [f"• <i>…and {extra} more improvements</i>"]
+    if not bullets:
+        bullets = ["• Bug fixes and performance improvements"]
+    elif len(bullets) > 8:
+        extra = len(bullets) - 8
+        bullets = bullets[:8] + [f"• <i>…and {extra} more improvements</i>"]
 
-    whats_new = "\n".join(bullets) if bullets else "• Bug fixes and performance improvements"
+    changelog_chunks = split_messages(bullets)
 
     target = apk_path()
     size_line = (
@@ -258,22 +271,29 @@ def notify():
         else ""
     )
 
-    message = (
+    header = (
         "🎵 <b>Sonora Update Available!</b>\n\n"
         "<i>A new version of Sonora is ready to download.</i>\n\n"
         f"🚀 <b>Version:</b> {version_line}"
         f"{size_line}\n\n"
-        "📝 <b>What's New</b>\n"
-        f"{whats_new}"
     )
+    messages = [
+        header + "📝 <b>What's New</b>\n" + changelog_chunks[0],
+        *[
+            f"📝 <b>What's New (continued {index}/{len(changelog_chunks) - 1})</b>\n\n{chunk}"
+            for index, chunk in enumerate(changelog_chunks[1:], start=1)
+        ],
+    ]
 
-    payload = json.dumps(
-        {
+    for index, message in enumerate(messages):
+        payload = {
             "chat_id": chat_id,
             "text": message,
             "parse_mode": "HTML",
             "disable_web_page_preview": True,
-            "reply_markup": {
+        }
+        if index == 0:
+            payload["reply_markup"] = {
                 "inline_keyboard": [
                     [
                         {
@@ -282,20 +302,18 @@ def notify():
                         }
                     ]
                 ]
-            },
-        }
-    ).encode("utf-8")
+            }
 
-    req = request.Request(
-        f"https://api.telegram.org/bot{token}/sendMessage",
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with request.urlopen(req, timeout=20) as resp:
-        body = json.loads(resp.read().decode("utf-8"))
-        if not body.get("ok"):
-            raise SystemExit(f"Telegram API error: {body}")
+        req = request.Request(
+            f"https://api.telegram.org/bot{token}/sendMessage",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with request.urlopen(req, timeout=20) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+            if not body.get("ok"):
+                raise SystemExit(f"Telegram API error: {body}")
     print("Telegram update notification sent.")
 
 

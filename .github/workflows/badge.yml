@@ -22,9 +22,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash .github/scripts/badge.sh
 
-      - name: Commit and push updated badge
+      - name: Commit and push updated badges
         run: |
-          if git diff --quiet -- .github/badges/downloads.json; then
+          if git diff --quiet -- .github/badges/downloads.json .github/badges/kotlin.json; then
             echo "No changes to badge JSON. Skipping commit."
             exit 0
           fi
@@ -34,8 +34,20 @@ jobs:
 
           date_ist=$(TZ='Asia/Kolkata' date +'%d-%m-%Y %I:%M %p')
           commit_title="chore(badge): update APK download badge - ${date_ist}"
-          description="- Refresh cumulative APK download count from Sonora releases"
+          description=""
 
-          git add .github/badges/downloads.json
+          if ! git diff --quiet -- .github/badges/downloads.json; then
+            description="- Refresh cumulative APK download count from Sonora releases"
+          fi
+
+          if ! git diff --quiet -- .github/badges/kotlin.json; then
+            kotlin_version=$(jq -r '.message' .github/badges/kotlin.json)
+            if [[ -n "$description" ]]; then
+              description+=$'\n'
+            fi
+            description+="- Update Kotlin version to ${kotlin_version}"
+          fi
+
+          git add .github/badges/downloads.json .github/badges/kotlin.json
           git commit -s -m "$commit_title" -m "$description"
           git push origin "HEAD:${GITHUB_REF_NAME}"
