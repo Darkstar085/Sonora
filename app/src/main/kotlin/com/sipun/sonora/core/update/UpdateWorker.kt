@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.io.File
 import java.io.FileOutputStream
@@ -75,6 +76,9 @@ class UpdateDownloadWorker(
 
             UpdateNotificationHelper.showUpdateReady(applicationContext, tag, apk)
             Result.success()
+        } catch (e: CancellationException) {
+            partial.delete()
+            throw e
         } catch (_: IntegrityException) {
             partial.delete()
             apk.delete()
@@ -153,6 +157,7 @@ class UpdateDownloadWorker(
                     while (true) {
                         val read = input.read(buffer)
                         if (read < 0) break
+                        if (isStopped) throw CancellationException("Download cancelled")
                         output.write(buffer, 0, read)
                         downloaded += read
 

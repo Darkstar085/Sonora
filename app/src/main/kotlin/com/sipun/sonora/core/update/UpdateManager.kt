@@ -42,8 +42,11 @@ object UpdateManager {
 
     suspend fun findLatestUpdate(context: Context): AppUpdate? = withContext(Dispatchers.IO) {
         val currentVersion = currentVersion(context)
-        releaseClient.loadManifest(currentVersion)
-            ?: releaseClient.loadLatestRelease(currentVersion)
+        when (val result = releaseClient.loadManifestResult(currentVersion)) {
+            is ManifestResult.Available -> result.update
+            ManifestResult.UpToDate -> null
+            ManifestResult.NotFound -> releaseClient.loadLatestRelease(currentVersion)
+        }
     }
 
     suspend fun resolveDownloadUrl(browserDownloadUrl: String): String =

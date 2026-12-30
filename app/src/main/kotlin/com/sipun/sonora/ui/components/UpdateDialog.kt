@@ -101,7 +101,7 @@ fun UpdateDialog(
                         )
                         UpdateInfoRow(
                             Icons.Default.Inventory2,
-                            stringResource(R.string.update_action_download),
+                            stringResource(R.string.update_info_size),
                             formatSize(update.size)
                         )
                         update.releaseDate?.let {
@@ -175,9 +175,9 @@ fun UpdateDialog(
                     ),
                 ) {
                     Icon(
-                        Icons.Default.Download, null, Modifier
-                            .size(17.dp)
-                            .accentGradientTint()
+                        Icons.Default.Download,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp),
                     )
                     Spacer(Modifier.size(6.dp))
                     Text(

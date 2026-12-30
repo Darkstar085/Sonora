@@ -42,14 +42,20 @@ private data class UpdateManifest(
     val published_at: String? = null
 )
 
+internal sealed interface ManifestResult {
+    data class Available(val update: AppUpdate) : ManifestResult
+    data object UpToDate : ManifestResult
+    data object NotFound : ManifestResult
+}
+
 internal class UpdateReleaseClient(
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
-    fun loadManifest(currentVersion: String): AppUpdate? {
+    fun loadManifestResult(currentVersion: String): ManifestResult {
         val connection = openMetadataConnection(UpdateManager.MANIFEST_URL)
         return try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                if (connection.responseCode == HttpURLConnection.HTTP_NOT_FOUND) return null
+                if (connection.responseCode == HttpURLConnection.HTTP_NOT_FOUND) return ManifestResult.NotFound
                 throw IOException(
                     "GitHub manifest request failed: HTTP " + connection.responseCode
                 )
@@ -57,22 +63,28 @@ internal class UpdateReleaseClient(
             val manifest = connection.inputStream.bufferedReader().use {
                 json.decodeFromString<UpdateManifest>(it.readText())
             }
-            if (!UpdateVersioning.isNewerVersion(currentVersion, manifest.version)) return null
-            AppUpdate(
-                tag = manifest.tag,
-                version = manifest.version,
-                name = manifest.name.ifBlank { "Sonora " + manifest.version },
-                notes = manifest.description.toReleaseNotes(),
-                downloadUrl = manifest.download_url,
-                fileName = manifest.download_url.substringAfterLast('/'),
-                size = manifest.size,
-                digest = "sha256:" + manifest.sha256.removePrefix("sha256:"),
-                releaseDate = manifest.published_at?.let(UpdateVersioning::formatReleaseDate)
+            if (!UpdateVersioning.isNewerVersion(currentVersion, manifest.version)) return ManifestResult.UpToDate
+            val safeFileName = sanitizeApkFileName(manifest.download_url, manifest.version)
+            ManifestResult.Available(
+                AppUpdate(
+                    tag = manifest.tag,
+                    version = manifest.version,
+                    name = manifest.name.ifBlank { "Sonora " + manifest.version },
+                    notes = manifest.description.toReleaseNotes(),
+                    downloadUrl = manifest.download_url,
+                    fileName = safeFileName,
+                    size = manifest.size,
+                    digest = "sha256:" + manifest.sha256.removePrefix("sha256:"),
+                    releaseDate = manifest.published_at?.let(UpdateVersioning::formatReleaseDate)
+                )
             )
         } finally {
             connection.disconnect()
         }
     }
+
+    fun loadManifest(currentVersion: String): AppUpdate? =
+        (loadManifestResult(currentVersion) as? ManifestResult.Available)?.update
 
     fun loadLatestRelease(currentVersion: String): AppUpdate? =
         loadRelease(currentVersion, UpdateManager.LATEST_API_URL)
@@ -103,7 +115,11 @@ internal class UpdateReleaseClient(
     }
 
     fun validatePending(currentVersion: String, fallback: AppUpdate): AppUpdate? {
-        loadManifest(currentVersion)?.let { return it }
+        when (val result = loadManifestResult(currentVersion)) {
+            is ManifestResult.Available -> return result.update
+            ManifestResult.UpToDate -> return null
+            ManifestResult.NotFound -> Unit
+        }
         val connection = openMetadataConnection(UpdateManager.LATEST_API_URL)
         return try {
             when (connection.responseCode) {
@@ -180,4 +196,24 @@ internal class UpdateReleaseClient(
             java.net.URLEncoder.encode(it, StandardCharsets.UTF_8.name())
                 .replace("+", "%20")
         }
+
+    companion object {
+        internal fun sanitizeApkFileName(downloadUrl: String, version: String): String {
+            val rawName = downloadUrl
+                .substringBefore('?')
+                .substringBefore('#')
+                .substringAfterLast('/')
+            val decoded = runCatching { URLDecoder.decode(rawName, StandardCharsets.UTF_8.name()) }
+                .getOrDefault(rawName)
+            return rawName
+                .takeIf {
+                    it.isNotBlank() &&
+                        !decoded.contains("..") &&
+                        !decoded.contains('/') &&
+                        !decoded.contains('\\') &&
+                        it.endsWith(".apk", ignoreCase = true)
+                }
+                ?: "Sonora_v${version.replace(Regex("[^0-9A-Za-z._-]"), "_")}.apk"
+        }
+    }
 }

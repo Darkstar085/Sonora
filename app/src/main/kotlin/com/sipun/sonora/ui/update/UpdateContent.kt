@@ -17,6 +17,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -261,6 +262,16 @@ fun UpdateContent(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 ) {
                     Text(stringResource(R.string.action_try_again))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        updateCheckFailed = false
+                        updateCheckError = null
+                    },
+                ) {
+                    Text(stringResource(R.string.action_close))
                 }
             },
         )

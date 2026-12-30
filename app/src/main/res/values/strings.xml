@@ -325,6 +325,7 @@
     <string name="update_available_message">Sonora %1$s is available.</string>
     <string name="update_brand_version">Sonora %1$s</string>
     <string name="update_info_version">Version</string>
+    <string name="update_info_size">Size</string>
     <string name="update_info_released">Released</string>
     <string name="update_whats_new">What\'s new</string>
     <string name="update_action_download">Download</string>
