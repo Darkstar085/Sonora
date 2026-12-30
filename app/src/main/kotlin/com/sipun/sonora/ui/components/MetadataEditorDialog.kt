@@ -31,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,12 +46,10 @@ import com.sipun.sonora.data.media.AudioMetadataEditor
 import com.sipun.sonora.data.media.EditableSongMetadata
 import com.sipun.sonora.domain.Song
 import com.sipun.sonora.ui.theme.accentGradientTint
-import kotlinx.coroutines.launch
 
 @Composable
 fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var metadataLoaded by rememberSaveable(song.id) { mutableStateOf(false) }
     var title by rememberSaveable(song.id) { mutableStateOf(song.title) }
     var artist by rememberSaveable(song.id) { mutableStateOf(song.artist) }
@@ -139,57 +136,55 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
 
     LaunchedEffect(saveRequest) {
         if (saveRequest == 0) return@LaunchedEffect
-        scope.launch {
-            val result = runCatching {
-                AudioMetadataEditor.save(
+        val result = runCatching {
+            AudioMetadataEditor.save(
+                context,
+                song,
+                EditableSongMetadata(
+                    title, artist, album, albumArtist, genre,
+                    year.toIntOrNull(), track.toIntOrNull(), disc.toIntOrNull(),
+                    composer, comment, grouping, lyrics, copyright, bpm.toIntOrNull(),
+                ),
+                artworkUri,
+                artworkChanged,
+            )
+        }
+        saving = false
+        result.onSuccess {
+            onSaved(
+                song.copy(
+                    title = title,
+                    artist = artist,
+                    album = album,
+                    genre = genre.ifBlank { null },
+                    year = year.toIntOrNull(),
+                    trackNumber = track.toIntOrNull(),
+                    albumArtUri = if (artworkChanged && artworkUri == null) null else song.albumArtUri,
+                )
+            )
+            AndroidMusicRepository.notifyMetadataChanged()
+        }.onFailure {
+            if (it is com.sipun.sonora.data.media.MediaWriteAccessRequiredException) {
+                val sender = AudioMetadataEditor.getWriteRequestIntentSender(
                     context,
-                    song,
-                    EditableSongMetadata(
-                        title, artist, album, albumArtist, genre,
-                        year.toIntOrNull(), track.toIntOrNull(), disc.toIntOrNull(),
-                        composer, comment, grouping, lyrics, copyright, bpm.toIntOrNull(),
-                    ),
-                    artworkUri,
-                    artworkChanged,
+                    song.uri.toUri()
                 )
-            }
-            saving = false
-            result.onSuccess {
-                onSaved(
-                    song.copy(
-                        title = title,
-                        artist = artist,
-                        album = album,
-                        genre = genre.ifBlank { null },
-                        year = year.toIntOrNull(),
-                        trackNumber = track.toIntOrNull(),
-                        albumArtUri = if (artworkChanged && artworkUri == null) null else song.albumArtUri,
-                    )
-                )
-                AndroidMusicRepository.notifyMetadataChanged()
-            }.onFailure {
-                if (it is com.sipun.sonora.data.media.MediaWriteAccessRequiredException) {
-                    val sender = AudioMetadataEditor.getWriteRequestIntentSender(
-                        context,
-                        song.uri.toUri()
-                    )
-                    if (sender != null) {
-                        saving = true
-                        writeAccessLauncher.launch(IntentSenderRequest.Builder(sender).build())
-                    } else {
-                        error = noWriteAccessMessage
-                        fallbackErrorClassName = null
-                    }
+                if (sender != null) {
+                    saving = true
+                    writeAccessLauncher.launch(IntentSenderRequest.Builder(sender).build())
                 } else {
-                    val cause = it.cause
-                    val resolvedMessage = it.message ?: cause?.message
-                    if (resolvedMessage != null) {
-                        error = resolvedMessage
-                        fallbackErrorClassName = null
-                    } else {
-                        error = null
-                        fallbackErrorClassName = it::class.simpleName ?: unknownErrorMessage
-                    }
+                    error = noWriteAccessMessage
+                    fallbackErrorClassName = null
+                }
+            } else {
+                val cause = it.cause
+                val resolvedMessage = it.message ?: cause?.message
+                if (resolvedMessage != null) {
+                    error = resolvedMessage
+                    fallbackErrorClassName = null
+                } else {
+                    error = null
+                    fallbackErrorClassName = it::class.simpleName ?: unknownErrorMessage
                 }
             }
         }
@@ -238,11 +233,7 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
                             }
                             Column(Modifier.padding(start = 12.dp)) {
                                 Button(onClick = { picker.launch("image/*") }) {
-                                    Icon(
-                                        Icons.Default.Edit,
-                                        null,
-                                        modifier = Modifier.accentGradientTint()
-                                    )
+                                    Icon(Icons.Default.Edit, null)
                                     Text(
                                         if (preview == null) stringResource(R.string.metadata_add_artwork)
                                         else stringResource(R.string.metadata_change_artwork),
@@ -344,7 +335,7 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
                 error = null
                 fallbackErrorClassName = null
             },
-            title = { Text(stringResource(R.string.metadata_save_failed, message)) },
+            title = { Text(stringResource(R.string.metadata_save_failed, "").trimEnd(':', ' ')) },
             text = { Text(message) },
             confirmButton = {
                 TextButton(

@@ -76,6 +76,7 @@ import com.sipun.sonora.data.preferences.ThemePreferences
 import com.sipun.sonora.ui.components.SonoraBackButton
 import com.sipun.sonora.ui.theme.BrushScriptFont
 import com.sipun.sonora.ui.theme.classifyWindowLayout
+import com.sipun.sonora.ui.theme.readWallpaperSeed
 
 private enum class SettingsCategory {
     APPEARANCE,
@@ -204,8 +205,16 @@ fun SettingsScreen(
                 }
             }
             val handler = Handler(Looper.getMainLooper())
-            manager.addOnColorsChangedListener(listener, handler)
-            onDispose { manager.removeOnColorsChangedListener(listener) }
+            try {
+                manager.addOnColorsChangedListener(listener, handler)
+            } catch (_: Exception) {
+            }
+            onDispose {
+                try {
+                    manager.removeOnColorsChangedListener(listener)
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 

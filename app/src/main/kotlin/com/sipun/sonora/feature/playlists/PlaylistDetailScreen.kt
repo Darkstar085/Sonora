@@ -97,9 +97,11 @@ fun PlaylistDetailScreen(
         allSongs = repository.songs()
     }
 
-    val songs =
-        playlist?.songIds?.mapNotNull { id -> allSongs.firstOrNull { it.id == id } }.orEmpty()
-    val history = preferences.listeningHistoryIds()
+    val songsById = remember(allSongs) { allSongs.associateBy(Song::id) }
+    val songs = remember(playlist?.songIds, songsById) {
+        playlist?.songIds?.mapNotNull(songsById::get).orEmpty()
+    }
+    val history by preferences.listeningHistoryIdsFlow.collectAsStateWithLifecycle()
     val sortedSongs = remember(songs, sortOption, history) { sortSongs(songs, sortOption, history) }
 
     Scaffold(

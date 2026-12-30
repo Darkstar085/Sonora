@@ -40,6 +40,10 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sipun.sonora.R
 import com.sipun.sonora.domain.Song
+import com.sipun.sonora.feature.nowplaying.formatPlaybackTime
 import com.sipun.sonora.player.PlayerController
 import com.sipun.sonora.player.PlayerState
 import com.sipun.sonora.ui.theme.LocalAccentBrush
@@ -145,12 +150,12 @@ internal fun LibraryLottieCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        formatTime(state.positionMs),
+                        formatPlaybackTime(state.positionMs),
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                         style = MaterialTheme.typography.labelSmall,
                     )
                     Text(
-                        formatTime(state.durationMs),
+                        formatPlaybackTime(state.durationMs),
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                         style = MaterialTheme.typography.labelSmall,
                     )
@@ -330,7 +335,8 @@ internal fun ExpressiveHomeSeekBar(
     enabled: Boolean,
     onSeek: (Long) -> Unit,
 ) {
-    val progress = if (durationMs > 0L) {
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    val progress = dragFraction ?: if (durationMs > 0L) {
         (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
@@ -352,14 +358,14 @@ internal fun ExpressiveHomeSeekBar(
             .pointerInput(enabled, durationMs) {
                 if (!enabled) return@pointerInput
                 detectHorizontalDragGestures(
+                    onDragEnd = {
+                        dragFraction?.let { onSeek((it * durationMs).toLong()) }
+                        dragFraction = null
+                    },
+                    onDragCancel = { dragFraction = null },
                     onHorizontalDrag = { change, _ ->
                         change.consume()
-                        onSeek(
-                            ((change.position.x / size.width).coerceIn(
-                                0f,
-                                1f
-                            ) * durationMs).toLong()
-                        )
+                        dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
                     },
                 )
             },
@@ -451,11 +457,6 @@ internal fun StaticVinyl(
             )
         }
     }
-}
-
-internal fun formatTime(positionMs: Long): String {
-    val totalSeconds = (positionMs.coerceAtLeast(0L) / 1000L).toInt()
-    return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 }
 
 @Composable

@@ -38,6 +38,7 @@ fun SongArtworkImage(
     val context = LocalContext.current
     val artworkLoader = remember(context) { ArtworkLoader(context.applicationContext) }
     val scope = rememberCoroutineScope()
+    var artworkJob by remember(song.id, song.uri) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var embeddedArtwork by remember(song.id, song.uri, artworkData) {
         mutableStateOf(artworkData)
     }
@@ -50,11 +51,16 @@ fun SongArtworkImage(
             useEmbeddedArtwork = true
             return
         }
-        scope.launch {
-            embeddedArtwork = withContext(Dispatchers.IO) {
-                artworkLoader.extractEmbeddedArtwork(song.uri.toUri())
+        val expectedUri = song.uri
+        artworkJob?.cancel()
+        artworkJob = scope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                artworkLoader.extractEmbeddedArtwork(expectedUri.toUri())
             }
-            useEmbeddedArtwork = true
+            if (song.uri == expectedUri) {
+                embeddedArtwork = loaded
+                useEmbeddedArtwork = true
+            }
         }
     }
 

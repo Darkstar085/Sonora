@@ -132,27 +132,32 @@ fun NowPlayingScreen(
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 360f),
         label = "shuffle_scale",
     ).value
-    val playPauseHaloTransition = rememberInfiniteTransition(label = "play_pause_halo")
-    val playingHaloScale = playPauseHaloTransition.animateFloat(
-        initialValue = 0.98f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1_150, easing = FastOutSlowInEasing),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
-        ),
-        label = "play_pause_halo_scale",
-    ).value
-    val playingHaloAlpha = playPauseHaloTransition.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.28f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1_150, easing = FastOutSlowInEasing),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
-        ),
-        label = "play_pause_halo_alpha",
-    ).value
-    val playPauseHaloScale = if (state.isPlaying) playingHaloScale else 0.94f
-    val playPauseHaloAlpha = if (state.isPlaying) playingHaloAlpha else 0.10f
+    val playPauseHaloScale: Float
+    val playPauseHaloAlpha: Float
+    if (state.isPlaying) {
+        val playPauseHaloTransition = rememberInfiniteTransition(label = "play_pause_halo")
+        playPauseHaloScale = playPauseHaloTransition.animateFloat(
+            initialValue = 0.98f,
+            targetValue = 1.08f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1_150, easing = FastOutSlowInEasing),
+                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+            ),
+            label = "play_pause_halo_scale",
+        ).value
+        playPauseHaloAlpha = playPauseHaloTransition.animateFloat(
+            initialValue = 0.12f,
+            targetValue = 0.28f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1_150, easing = FastOutSlowInEasing),
+                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+            ),
+            label = "play_pause_halo_alpha",
+        ).value
+    } else {
+        playPauseHaloScale = 0.94f
+        playPauseHaloAlpha = 0.10f
+    }
     val scope = rememberCoroutineScope()
     var showPlaylistPicker by rememberSaveable { mutableStateOf(false) }
     var showMore by rememberSaveable { mutableStateOf(false) }
@@ -188,6 +193,7 @@ fun NowPlayingScreen(
     )
     val removedFromLibraryText = stringResource(R.string.remove_from_library)
     val removeFromLibraryFailedText = stringResource(R.string.remove_from_library_failed)
+    var pendingDeleteSongId by rememberSaveable { mutableStateOf<Long?>(null) }
     val deleteRequestLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
@@ -197,13 +203,16 @@ fun NowPlayingScreen(
                 removedFromLibraryText,
                 Toast.LENGTH_SHORT,
             ).show()
-            playerController.skipNext()
+            pendingDeleteSongId?.let(playerController::removeSongById)
         }
+        pendingDeleteSongId = null
     }
 
     LaunchedEffect(state.currentSong?.uri) {
         state.currentSong?.uri?.let { uri ->
-            loadAudioInfo(context, uri)?.let { loadedInfo ->
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                loadAudioInfo(context, uri)
+            }?.let { loadedInfo ->
                 fileAudioInfo = loadedInfo
             }
         }
@@ -267,9 +276,8 @@ fun NowPlayingScreen(
         QueueDialog(
             queue = state.queue,
             currentIndex = state.queueIndex,
-            onSelect = { song ->
-                val index = state.queue.indexOfFirst { it.id == song.id }
-                if (index >= 0) playerController.playQueue(state.queue, index)
+            onSelect = { index ->
+                if (index in state.queue.indices) playerController.playQueue(state.queue, index)
                 showQueue = false
             },
             onRemove = { index -> playerController.removeFromQueue(index) },
@@ -338,6 +346,7 @@ fun NowPlayingScreen(
                                 val deleteRequest =
                                     AudioMetadataEditor.getDeleteRequestIntentSender(context, uri)
                                 if (deleteRequest != null) {
+                                    pendingDeleteSongId = song.id
                                     deleteRequestLauncher.launch(
                                         IntentSenderRequest.Builder(deleteRequest).build()
                                     )
@@ -353,7 +362,7 @@ fun NowPlayingScreen(
                                     },
                                     Toast.LENGTH_SHORT,
                                 ).show()
-                                if (removed) playerController.skipNext()
+                                if (removed) playerController.removeSongById(song.id)
                             }
                         }
                     },
@@ -611,8 +620,7 @@ private fun NowPlayingTitleArtist(song: Song?) {
             contentAlignment = Alignment.Center,
         ) {
             AnimatedContent(
-                targetState = song?.title?.replace(Regex("\\s*[-–—]\\s*"), " ")?.trim()
-                    ?: stringResource(R.string.now_playing_empty_title),
+                targetState = song?.title ?: stringResource(R.string.now_playing_empty_title),
                 label = "song_title_transition",
             ) { title ->
                 Text(

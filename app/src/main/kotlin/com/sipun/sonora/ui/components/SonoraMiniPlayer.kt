@@ -110,7 +110,7 @@ fun SonoraMiniPlayer(
 
                 IconButton(
                     onClick = playerController::skipPrevious,
-                    enabled = state.hasPrevious,
+                    enabled = state.hasPrevious || state.positionMs > 3_000L,
                 ) {
                     Icon(
                         Icons.Default.SkipPrevious,

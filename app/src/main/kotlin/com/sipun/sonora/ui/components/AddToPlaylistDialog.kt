@@ -26,16 +26,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sipun.sonora.R
 import com.sipun.sonora.data.preferences.SonoraPreferences
 import com.sipun.sonora.ui.theme.accentGradientTint
 
 @Composable
 fun AddToPlaylistDialog(songId: Long, preferences: SonoraPreferences, onDismiss: () -> Unit) {
-    var playlists by remember { mutableStateOf(preferences.playlists()) }
+    val context = LocalContext.current
+    val playlistExistsMessage = stringResource(R.string.playlist_exists)
+    val playlists by preferences.playlistsFlow.collectAsStateWithLifecycle()
     var showCreate by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -84,7 +88,6 @@ fun AddToPlaylistDialog(songId: Long, preferences: SonoraPreferences, onDismiss:
                                     )
                                     else IconButton(onClick = {
                                         preferences.addToPlaylist(playlist.id, songId)
-                                        playlists = preferences.playlists()
                                     }) {
                                         Icon(
                                             Icons.Default.Add,
@@ -125,10 +128,17 @@ fun AddToPlaylistDialog(songId: Long, preferences: SonoraPreferences, onDismiss:
             confirmButton = {
                 TextButton(
                     onClick = {
-                        preferences.createPlaylist(name)
-                            ?.let { preferences.addToPlaylist(it.id, songId) }
-                        playlists = preferences.playlists()
-                        showCreate = false
+                        val created = preferences.createPlaylist(name)
+                        if (created == null) {
+                            android.widget.Toast.makeText(
+                                context,
+                                playlistExistsMessage,
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        } else {
+                            preferences.addToPlaylist(created.id, songId)
+                            showCreate = false
+                        }
                     },
                     enabled = name.isNotBlank(),
                 ) { Text(stringResource(R.string.action_create)) }

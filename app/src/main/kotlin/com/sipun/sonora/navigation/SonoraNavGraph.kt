@@ -1,6 +1,5 @@
 package com.sipun.sonora.navigation
 
-import android.net.Uri
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -48,7 +47,7 @@ internal fun SonoraNavGraph(
         composable(SonoraRoute.Home.route) {
             HomeScreen(
                 player,
-                { navController.navigate(SonoraRoute.NowPlaying.route) },
+                { navController.navigate(SonoraRoute.NowPlaying.route) { launchSingleTop = true } },
                 { navController.navigate(SonoraRoute.Album.createRoute(it)) },
                 { navController.navigate(SonoraRoute.Artist.createRoute(it)) },
                 { navController.navigate(SonoraRoute.Settings.route) },
@@ -65,10 +64,10 @@ internal fun SonoraNavGraph(
             arguments = listOf(navArgument("albumId") { type = NavType.StringType }),
         ) { entry ->
             AlbumDetailScreen(
-                albumName = Uri.decode(entry.arguments?.getString("albumId").orEmpty()),
+                albumName = entry.arguments?.getString("albumId").orEmpty(),
                 playerController = player,
                 onBack = { navController.popBackStack() },
-                onOpenNowPlaying = { navController.navigate(SonoraRoute.NowPlaying.route) },
+                onOpenNowPlaying = { navController.navigate(SonoraRoute.NowPlaying.route) { launchSingleTop = true } },
                 onOpenArtist = { navController.navigate(SonoraRoute.Artist.createRoute(it)) },
             )
         }
@@ -77,10 +76,10 @@ internal fun SonoraNavGraph(
             arguments = listOf(navArgument("artistId") { type = NavType.StringType }),
         ) { entry ->
             ArtistDetailScreen(
-                artistName = Uri.decode(entry.arguments?.getString("artistId").orEmpty()),
+                artistName = entry.arguments?.getString("artistId").orEmpty(),
                 playerController = player,
                 onBack = { navController.popBackStack() },
-                onOpenNowPlaying = { navController.navigate(SonoraRoute.NowPlaying.route) },
+                onOpenNowPlaying = { navController.navigate(SonoraRoute.NowPlaying.route) { launchSingleTop = true } },
                 onOpenAlbum = { navController.navigate(SonoraRoute.Album.createRoute(it)) },
             )
         }
@@ -89,10 +88,10 @@ internal fun SonoraNavGraph(
             arguments = listOf(navArgument("playlistId") { type = NavType.StringType }),
         ) { entry ->
             PlaylistDetailScreen(
-                playlistId = Uri.decode(entry.arguments?.getString("playlistId").orEmpty()),
+                playlistId = entry.arguments?.getString("playlistId").orEmpty(),
                 playerController = player,
                 onBack = { navController.popBackStack() },
-                onOpenNowPlaying = { navController.navigate(SonoraRoute.NowPlaying.route) },
+                onOpenNowPlaying = { navController.navigate(SonoraRoute.NowPlaying.route) { launchSingleTop = true } },
                 onOpenAlbum = { navController.navigate(SonoraRoute.Album.createRoute(it)) },
                 onOpenArtist = { navController.navigate(SonoraRoute.Artist.createRoute(it)) },
             )

@@ -53,10 +53,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sipun.sonora.R
 import com.sipun.sonora.data.media.AudioMetadataEditor
 import com.sipun.sonora.data.preferences.SonoraPreferences
 import com.sipun.sonora.domain.Song
+import com.sipun.sonora.feature.nowplaying.formatPlaybackTime
 import com.sipun.sonora.player.PlayerController
 import com.sipun.sonora.ui.theme.accentGradientTint
 import kotlinx.coroutines.launch
@@ -85,7 +87,8 @@ fun SongMoreButton(
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) onChanged()
     }
-    val isFavorite = song.id in preferences.favoriteIds()
+    val favoriteIds by preferences.favoriteIdsFlow.collectAsStateWithLifecycle()
+    val isFavorite = song.id in favoriteIds
 
     IconButton(
         onClick = { showMore = true },
@@ -284,7 +287,7 @@ fun SongMoreButton(
                     Text(song.album, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (song.durationMs > 0L) {
                         Text(
-                            formatDuration(song.durationMs),
+                            formatPlaybackTime(song.durationMs),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp),
                         )
@@ -307,11 +310,6 @@ fun SongMoreButton(
     }
 }
 
-private fun formatDuration(durationMs: Long): String {
-    val totalSeconds = durationMs / 1000L
-    return "%d:%02d".format(totalSeconds / 60L, totalSeconds % 60L)
-}
-
 @Composable
 private fun SongMoreOption(
     icon: ImageVector,
@@ -320,7 +318,7 @@ private fun SongMoreOption(
     onClick: () -> Unit,
 ) {
     val contentColor = if (destructive) {
-        MaterialTheme.colorScheme.primary
+        MaterialTheme.colorScheme.error
     } else {
         LocalContentColor.current
     }
@@ -330,7 +328,7 @@ private fun SongMoreOption(
                 icon,
                 null,
                 tint = contentColor,
-                modifier = Modifier.accentGradientTint()
+                modifier = if (destructive) Modifier else Modifier.accentGradientTint()
             )
         },
         modifier = Modifier

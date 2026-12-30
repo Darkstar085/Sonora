@@ -232,7 +232,7 @@ fun SonoraApp(
             playerState = playerState,
             visible = showMiniPlayer,
             onOpenNowPlaying = {
-                navController.navigate(SonoraRoute.NowPlaying.route)
+                navController.navigate(SonoraRoute.NowPlaying.route) { launchSingleTop = true }
             },
         )
     }

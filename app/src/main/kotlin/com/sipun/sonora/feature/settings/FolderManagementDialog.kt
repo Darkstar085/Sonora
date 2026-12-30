@@ -77,8 +77,8 @@ internal fun FolderManagementDialog(
                 )
             } catch (_: Exception) {
             }
-            val path = it.path ?: it.toString()
-            val cleanPath = path.substringAfterLast("primary:", "").ifBlank { path }
+            val rawPath = android.net.Uri.decode(it.path ?: it.toString())
+            val cleanPath = rawPath.substringAfterLast("primary:", "").ifBlank { rawPath }
             if (cleanPath.isNotBlank()) {
                 preferences.addExcludedFolder(cleanPath)
                 excludedFolders = preferences.excludedFolders()

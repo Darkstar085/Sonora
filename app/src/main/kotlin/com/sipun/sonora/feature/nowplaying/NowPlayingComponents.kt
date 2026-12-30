@@ -200,13 +200,14 @@ private fun MoreOption(
     onClick: () -> Unit,
     destructive: Boolean = false,
 ) {
+    val color = if (destructive) MaterialTheme.colorScheme.error else LocalContentColor.current
     ListItem(
         leadingContent = {
             Icon(
                 icon,
                 null,
-                tint = if (destructive) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                modifier = Modifier.accentGradientTint(),
+                tint = color,
+                modifier = if (destructive) Modifier else Modifier.accentGradientTint(),
             )
         },
         modifier = Modifier
@@ -216,7 +217,7 @@ private fun MoreOption(
     ) {
         Text(
             label,
-            color = if (destructive) MaterialTheme.colorScheme.primary else LocalContentColor.current
+            color = color
         )
     }
 }
@@ -225,7 +226,7 @@ private fun MoreOption(
 internal fun QueueDialog(
     queue: List<Song>,
     currentIndex: Int,
-    onSelect: (Song) -> Unit,
+    onSelect: (Int) -> Unit,
     onRemove: (Int) -> Unit,
     onClear: () -> Unit,
     onDismiss: () -> Unit,
@@ -289,7 +290,7 @@ internal fun QueueDialog(
                                             Color.Transparent
                                         }
                                     )
-                                    .clickable { onSelect(song) }
+                                    .clickable { onSelect(index) }
                                     .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
                             ) {
                                 Row(
@@ -322,7 +323,7 @@ internal fun QueueDialog(
                                         modifier = Modifier.weight(1f),
                                     ) {
                                         Text(
-                                            song.title.replace(Regex("\\s*[-–—]\\s*"), " ").trim(),
+                                            song.title,
                                             color = MaterialTheme.colorScheme.primary,
                                             style = MaterialTheme.typography.bodyLarge.copy(
                                                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
@@ -637,16 +638,17 @@ private fun speedLabel(speed: Float): String = stringResource(
 )
 
 internal fun setAsRingtone(context: android.content.Context, song: Song) {
-    if (!Settings.System.canWrite(context)) {
+    val appContext = context.applicationContext
+    if (!Settings.System.canWrite(appContext)) {
         context.startActivity(
             Intent(
                 Settings.ACTION_MANAGE_WRITE_SETTINGS,
-                "package:${context.packageName}".toUri(),
+                "package:${appContext.packageName}".toUri(),
             ),
         )
         Toast.makeText(
-            context,
-            context.getString(R.string.ringtone_permission_required),
+            appContext,
+            appContext.getString(R.string.ringtone_permission_required),
             Toast.LENGTH_LONG
         ).show()
         return
@@ -654,51 +656,72 @@ internal fun setAsRingtone(context: android.content.Context, song: Song) {
 
     kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
         runCatching {
-            val resolver = context.contentResolver
+            val resolver = appContext.contentResolver
             val source = song.uri.toUri()
+            val mimeType = resolver.getType(source)?.takeIf { it.startsWith("audio/") } ?: "audio/mpeg"
+            val extension = android.webkit.MimeTypeMap.getSingleton()
+                .getExtensionFromMimeType(mimeType)
+                ?.takeIf { it.isNotBlank() }
+                ?: "mp3"
+            val safeTitle = song.title
+                .replace(Regex("""[\\/:*?"<>|]"""), "_")
+                .trim()
+                .ifBlank { "track_${song.id}" }
+            val displayName = "Sonora_$safeTitle.$extension"
             val collection =
                 MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            val values = ContentValues().apply {
-                put(
-                    MediaStore.Audio.Media.DISPLAY_NAME,
-                    "Sonora_" + song.title.replace("/", "_") + ".mp3"
-                )
-                put(MediaStore.Audio.Media.MIME_TYPE, "audio/*")
-                put(MediaStore.Audio.Media.RELATIVE_PATH, "Ringtones/")
-                put(MediaStore.Audio.Media.IS_RINGTONE, 1)
-                put(MediaStore.Audio.Media.IS_PENDING, 1)
-            }
-            val uri = resolver.insert(collection, values) ?: error("Unable to create ringtone")
-            resolver.openInputStream(source).use { input ->
-                resolver.openOutputStream(uri).use { output ->
-                    requireNotNull(input)
-                    requireNotNull(output)
-                    input.copyTo(output)
-                }
-            }
-            resolver.update(
-                uri,
-                ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) },
+            val existing = resolver.query(
+                collection,
+                arrayOf(MediaStore.Audio.Media._ID),
+                "${MediaStore.Audio.Media.DISPLAY_NAME} = ? AND ${MediaStore.Audio.Media.RELATIVE_PATH} = ?",
+                arrayOf(displayName, "Ringtones/"),
                 null,
-                null
-            )
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    android.content.ContentUris.withAppendedId(collection, cursor.getLong(0))
+                } else null
+            }
+            val uri = existing ?: run {
+                val values = ContentValues().apply {
+                    put(MediaStore.Audio.Media.DISPLAY_NAME, displayName)
+                    put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
+                    put(MediaStore.Audio.Media.RELATIVE_PATH, "Ringtones/")
+                    put(MediaStore.Audio.Media.IS_RINGTONE, 1)
+                    put(MediaStore.Audio.Media.IS_PENDING, 1)
+                }
+                val created = resolver.insert(collection, values) ?: error("Unable to create ringtone")
+                resolver.openInputStream(source).use { input ->
+                    resolver.openOutputStream(created).use { output ->
+                        requireNotNull(input)
+                        requireNotNull(output)
+                        input.copyTo(output)
+                    }
+                }
+                resolver.update(
+                    created,
+                    ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) },
+                    null,
+                    null
+                )
+                created
+            }
             withContext(Dispatchers.Main) {
                 RingtoneManager.setActualDefaultRingtoneUri(
-                    context,
+                    appContext,
                     RingtoneManager.TYPE_RINGTONE,
                     uri
                 )
                 Toast.makeText(
-                    context,
-                    context.getString(R.string.ringtone_set_success),
+                    appContext,
+                    appContext.getString(R.string.ringtone_set_success),
                     Toast.LENGTH_SHORT,
                 ).show()
             }
         }.onFailure {
             withContext(Dispatchers.Main) {
                 Toast.makeText(
-                    context,
-                    context.getString(R.string.ringtone_set_failed),
+                    appContext,
+                    appContext.getString(R.string.ringtone_set_failed),
                     Toast.LENGTH_SHORT,
                 ).show()
             }

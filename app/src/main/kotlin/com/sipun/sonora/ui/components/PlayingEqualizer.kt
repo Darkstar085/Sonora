@@ -30,45 +30,45 @@ internal fun PlayingEqualizer(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val transition = rememberInfiniteTransition(label = "playing_equalizer")
-    val first = transition.animateFloat(
-        initialValue = 0.28f,
-        targetValue = 0.92f,
-        animationSpec = infiniteRepeatable(
-            tween(420, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "equalizer_bar_one",
-    )
-    val second = transition.animateFloat(
-        initialValue = 0.72f,
-        targetValue = 0.34f,
-        animationSpec = infiniteRepeatable(
-            tween(
-                510,
-                delayMillis = 70,
-                easing = FastOutSlowInEasing
-            ), repeatMode = RepeatMode.Reverse
-        ),
-        label = "equalizer_bar_two",
-    )
-    val third = transition.animateFloat(
-        initialValue = 0.38f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            tween(
-                460,
-                delayMillis = 130,
-                easing = FastOutSlowInEasing
-            ), repeatMode = RepeatMode.Reverse
-        ),
-        label = "equalizer_bar_three",
-    )
-    val heights = if (isPlaying) listOf(first.value, second.value, third.value) else listOf(
-        0.28f,
-        0.28f,
-        0.28f
-    )
+    val heights = if (isPlaying) {
+        val transition = rememberInfiniteTransition(label = "playing_equalizer")
+        val first = transition.animateFloat(
+            initialValue = 0.28f,
+            targetValue = 0.92f,
+            animationSpec = infiniteRepeatable(
+                tween(420, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "equalizer_bar_one",
+        )
+        val second = transition.animateFloat(
+            initialValue = 0.72f,
+            targetValue = 0.34f,
+            animationSpec = infiniteRepeatable(
+                tween(
+                    510,
+                    delayMillis = 70,
+                    easing = FastOutSlowInEasing
+                ), repeatMode = RepeatMode.Reverse
+            ),
+            label = "equalizer_bar_two",
+        )
+        val third = transition.animateFloat(
+            initialValue = 0.38f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                tween(
+                    460,
+                    delayMillis = 130,
+                    easing = FastOutSlowInEasing
+                ), repeatMode = RepeatMode.Reverse
+            ),
+            label = "equalizer_bar_three",
+        )
+        listOf(first.value, second.value, third.value)
+    } else {
+        listOf(0.28f, 0.28f, 0.28f)
+    }
 
     Row(
         modifier = modifier

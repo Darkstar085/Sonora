@@ -51,7 +51,7 @@ fun Modifier.accentGradientTint(): Modifier {
         }
 }
 
-private fun accentGradient(gradient: AccentGradient): List<Color> = when (gradient) {
+internal fun accentGradientColors(gradient: AccentGradient): List<Color> = when (gradient) {
     AccentGradient.SUNSET -> listOf(Color(0xFF667EEA), Color(0xFF764BA2))
     AccentGradient.OCEAN -> listOf(Color(0xFF00C6FF), Color(0xFF0072FF))
     AccentGradient.AURORA -> listOf(Color(0xFF43E97B), Color(0xFF38F9D7))
@@ -139,9 +139,9 @@ fun SonoraTheme(
     val customGradientStart by preferences.customGradientStart.collectAsStateWithLifecycle()
     val customGradientEnd by preferences.customGradientEnd.collectAsStateWithLifecycle()
     val paletteStyle by preferences.dynamicPalette.collectAsStateWithLifecycle()
-    var wallpaperSeedColor by androidx.compose.runtime.remember(context) {
+    var wallpaperSeedColor by androidx.compose.runtime.remember(context, dynamicColor) {
         androidx.compose.runtime.mutableStateOf(
-            readWallpaperSeed(context)
+            if (dynamicColor) readWallpaperSeed(context) else SonoraRed
         )
     }
 
@@ -154,8 +154,16 @@ fun SonoraTheme(
                     Color(colors.primaryColor.toArgb())
             }
             val handler = android.os.Handler(android.os.Looper.getMainLooper())
-            manager.addOnColorsChangedListener(listener, handler)
-            onDispose { manager.removeOnColorsChangedListener(listener) }
+            try {
+                manager.addOnColorsChangedListener(listener, handler)
+            } catch (_: Exception) {
+            }
+            onDispose {
+                try {
+                    manager.removeOnColorsChangedListener(listener)
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 
@@ -169,7 +177,7 @@ fun SonoraTheme(
     val gradientColors = if (selectedGradient == AccentGradient.CUSTOM) {
         listOf(Color(customGradientStart), Color(customGradientEnd))
     } else {
-        accentGradient(selectedGradient)
+        accentGradientColors(selectedGradient)
     }
     val accentBrush = when {
         dynamicColor -> Brush.horizontalGradient(listOf(palette.primary, palette.tertiary))
@@ -251,8 +259,6 @@ fun SonoraTheme(
             onPrimary = computedOnPrimary,
             primaryContainer = accentColor.copy(alpha = if (darkTheme) 0.35f else 0.12f),
             onPrimaryContainer = if (darkTheme) accentColor else Color.Black,
-            secondary = accentColor,
-            tertiary = accentColor,
         )
 
         darkTheme -> SonoraDarkColors.copy(
@@ -288,7 +294,7 @@ fun SonoraTheme(
     }
 }
 
-private fun readWallpaperSeed(context: android.content.Context): Color =
+internal fun readWallpaperSeed(context: android.content.Context): Color =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         androidx.compose.material3.dynamicLightColorScheme(context).primary
     } else {

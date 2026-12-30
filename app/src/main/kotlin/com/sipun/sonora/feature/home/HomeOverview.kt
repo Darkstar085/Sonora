@@ -225,6 +225,7 @@ internal fun Overview(
                             SongMoreButton(
                                 song = song,
                                 preferences = preferences,
+                                playerController = player,
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .padding(4.dp),

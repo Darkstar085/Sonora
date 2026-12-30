@@ -42,6 +42,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -106,16 +110,21 @@ internal fun ExpressiveSeekBar(
     enabled: Boolean,
     onSeek: (Long) -> Unit,
 ) {
-    val progress = if (durationMs > 0) {
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    val progress = dragFraction ?: if (durationMs > 0) {
         (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
     }
-    val animatedProgress = animateFloatAsState(
-        targetValue = progress,
-        animationSpec = tween(220),
-        label = "expressive_seek_progress",
-    ).value
+    val animatedProgress = if (dragFraction != null) {
+        progress
+    } else {
+        animateFloatAsState(
+            targetValue = progress,
+            animationSpec = tween(220),
+            label = "expressive_seek_progress",
+        ).value
+    }
     val wavePhase = if (isPlaying) {
         rememberInfiniteTransition(label = "seekbar_wave").animateFloat(
             initialValue = 0f,
@@ -152,10 +161,14 @@ internal fun ExpressiveSeekBar(
                 .pointerInput(enabled, durationMs) {
                     if (!enabled) return@pointerInput
                     detectHorizontalDragGestures(
+                        onDragEnd = {
+                            dragFraction?.let { onSeek((it * durationMs).toLong()) }
+                            dragFraction = null
+                        },
+                        onDragCancel = { dragFraction = null },
                         onHorizontalDrag = { change, _ ->
                             change.consume()
-                            val fraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                            onSeek((fraction * durationMs).toLong())
+                            dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
                         },
                     )
                 },

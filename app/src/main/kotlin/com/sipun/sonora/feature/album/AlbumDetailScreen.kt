@@ -89,6 +89,10 @@ fun AlbumDetailScreen(
             repository.invalidateCache()
             songs = repository.songs()
                 .filter { it.album.trim().equals(albumName.trim(), ignoreCase = true) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            songs = emptyList()
         } finally {
             isLoading = false
         }
@@ -126,7 +130,7 @@ fun AlbumDetailScreen(
                 )
             }
         } else {
-            val history = preferences.listeningHistoryIds()
+            val history by preferences.listeningHistoryIdsFlow.collectAsStateWithLifecycle()
             val sortedSongs =
                 remember(songs, sortOption, history) { sortSongs(songs, sortOption, history) }
             val first = sortedSongs.first()

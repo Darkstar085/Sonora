@@ -75,7 +75,7 @@ internal fun SongList(
     }
     val sortOption = SongSortOption.fromKey(sortOptionKey)
     val playerState by player.state.collectAsStateWithLifecycle()
-    val history = preferences.listeningHistoryIds()
+    val history by preferences.listeningHistoryIdsFlow.collectAsStateWithLifecycle()
     val sortedSongs = remember(songs, sortOption, history) { sortSongs(songs, sortOption, history) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {

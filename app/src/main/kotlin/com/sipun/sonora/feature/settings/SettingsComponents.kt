@@ -1,6 +1,5 @@
 package com.sipun.sonora.feature.settings
 
-import android.app.WallpaperManager
 import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
@@ -58,9 +57,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sipun.sonora.R
+import com.sipun.sonora.data.preferences.AccentGradient
 import com.sipun.sonora.data.preferences.DynamicPalette
 import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.WallpaperPalette
+import com.sipun.sonora.ui.theme.accentGradientColors
 import com.sipun.sonora.ui.theme.accentGradientTint
 import com.sipun.sonora.ui.theme.wallpaperPalette
 
@@ -188,13 +189,7 @@ internal fun CrossfadeSelector(
             }
         }
 
-        val sliderState = remember(seconds) {
-            SliderState(
-                value = seconds.toFloat(),
-                steps = 11,
-                trackRange = 0f..12f,
-            )
-        }
+        val sliderState = rememberSyncedSliderState(seconds.toFloat(), 0f..12f, steps = 11)
         Slider(
             state = sliderState,
             onValueChange = { onSecondsChange(it.toInt()) },
@@ -237,56 +232,11 @@ internal fun CustomColorSelector(
         Color(0xFFFFCA28),
         Color(0xFFFFA726),
     )
-    val gradients = listOf(
-        com.sipun.sonora.data.preferences.AccentGradient.SUNSET to listOf(
-            Color(0xFF667EEA),
-            Color(0xFF764BA2),
-        ),
-        com.sipun.sonora.data.preferences.AccentGradient.OCEAN to listOf(
-            Color(0xFF00C6FF),
-            Color(0xFF0072FF),
-        ),
-        com.sipun.sonora.data.preferences.AccentGradient.AURORA to listOf(
-            Color(0xFF43E97B),
-            Color(0xFF38F9D7),
-        ),
-        com.sipun.sonora.data.preferences.AccentGradient.PURPLE_HAZE to listOf(
-            Color(0xFF8E44AD),
-            Color(0xFFF8B500),
-        ),
-        com.sipun.sonora.data.preferences.AccentGradient.PEACH to listOf(
-            Color(0xFFFF7E5F),
-            Color(0xFFFEB47B),
-        ),
-        com.sipun.sonora.data.preferences.AccentGradient.EMERALD to listOf(
-            Color(0xFF11998E),
-            Color(0xFF38EF7D),
-        ),
-        com.sipun.sonora.data.preferences.AccentGradient.CHERRY to listOf(
-            Color(0xFFFF2D55),
-            Color(0xFFFFA600),
-        ),
-        com.sipun.sonora.data.preferences.AccentGradient.ROYAL to listOf(
-            Color(0xFF56CCF2),
-            Color(0xFF2F80ED),
-        ),
-        com.sipun.sonora.data.preferences.AccentGradient.AMBER to listOf(
-            Color(0xFFFF6EC7),
-            Color(0xFFFF9A44),
-        ),
-        com.sipun.sonora.data.preferences.AccentGradient.MINT to listOf(
-            Color(0xFF0F2027),
-            Color(0xFF203A43),
-        ),
-        com.sipun.sonora.data.preferences.AccentGradient.ROSE to listOf(
-            Color(0xFFA18CD1),
-            Color(0xFFFBC2EB),
-        ),
-        com.sipun.sonora.data.preferences.AccentGradient.INDIGO to listOf(
-            Color(0xFFFF9966),
-            Color(0xFFFF5E62),
-        ),
-    )
+    val gradients = remember {
+        AccentGradient.entries
+            .filterNot { it == AccentGradient.CUSTOM }
+            .map { it to accentGradientColors(it) }
+    }
     val hsv = remember(color) {
         FloatArray(3).also { android.graphics.Color.colorToHSV(color.toArgb(), it) }
     }
@@ -523,11 +473,8 @@ internal fun CustomColorSelector(
                                 stringResource(R.string.settings_gradient_start_hue),
                                 style = MaterialTheme.typography.labelMedium,
                             )
-                            val startHueState = remember(customStartHue) {
-                                SliderState(value = customStartHue, trackRange = 0f..360f)
-                            }
                             Slider(
-                                state = startHueState,
+                                state = rememberSyncedSliderState(customStartHue, 0f..360f),
                                 onValueChange = { customStartHue = it },
                                 colors = SliderDefaults.colors(
                                     thumbColor = startColor,
@@ -538,11 +485,8 @@ internal fun CustomColorSelector(
                                 stringResource(R.string.settings_gradient_start_brightness),
                                 style = MaterialTheme.typography.labelMedium,
                             )
-                            val startValueState = remember(customStartValue) {
-                                SliderState(value = customStartValue, trackRange = 0.2f..1f)
-                            }
                             Slider(
-                                state = startValueState,
+                                state = rememberSyncedSliderState(customStartValue, 0.2f..1f),
                                 onValueChange = { customStartValue = it },
                                 colors = SliderDefaults.colors(
                                     thumbColor = startColor,
@@ -553,11 +497,8 @@ internal fun CustomColorSelector(
                                 stringResource(R.string.settings_gradient_end_hue),
                                 style = MaterialTheme.typography.labelMedium,
                             )
-                            val endHueState = remember(customEndHue) {
-                                SliderState(value = customEndHue, trackRange = 0f..360f)
-                            }
                             Slider(
-                                state = endHueState,
+                                state = rememberSyncedSliderState(customEndHue, 0f..360f),
                                 onValueChange = { customEndHue = it },
                                 colors = SliderDefaults.colors(
                                     thumbColor = endColor,
@@ -568,11 +509,8 @@ internal fun CustomColorSelector(
                                 stringResource(R.string.settings_gradient_end_brightness),
                                 style = MaterialTheme.typography.labelMedium,
                             )
-                            val endValueState = remember(customEndValue) {
-                                SliderState(value = customEndValue, trackRange = 0.2f..1f)
-                            }
                             Slider(
-                                state = endValueState,
+                                state = rememberSyncedSliderState(customEndValue, 0.2f..1f),
                                 onValueChange = { customEndValue = it },
                                 colors = SliderDefaults.colors(
                                     thumbColor = endColor,
@@ -642,14 +580,9 @@ internal fun CustomColorSelector(
                         .clip(RoundedCornerShape(50))
                         .background(Brush.horizontalGradient(hueColors)),
                 )
-                val sliderState = remember(hue) {
-                    SliderState(
-                        value = hue,
-                        trackRange = 0f..360f,
-                    )
-                }
+                val hueSliderState = rememberSyncedSliderState(hue, 0f..360f)
                 Slider(
-                    state = sliderState,
+                    state = hueSliderState,
                     onValueChange = {
                         hue = it
                         onColorChange(
@@ -685,7 +618,7 @@ internal fun PaletteSelector(
     selected: DynamicPalette,
     onSelect: (DynamicPalette) -> Unit,
 ) {
-    val palettes = DynamicPalette.entries.take(4)
+    val palettes = DynamicPalette.entries
 
     Column(
         Modifier
@@ -805,16 +738,21 @@ internal fun PaletteCard(
     }
 }
 
-internal fun readWallpaperSeed(context: android.content.Context): Color =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        androidx.compose.material3.dynamicLightColorScheme(context).primary
-    } else {
-        WallpaperManager.getInstance(context)
-            .getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
-            ?.primaryColor
-            ?.let { Color(it.toArgb()) }
-            ?: Color(0xFFE92B2B)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun rememberSyncedSliderState(
+    value: Float,
+    trackRange: ClosedFloatingPointRange<Float>,
+    steps: Int = 0,
+): SliderState {
+    val state = remember { SliderState(value = value, steps = steps, trackRange = trackRange) }
+    androidx.compose.runtime.LaunchedEffect(value) {
+        if (kotlin.math.abs(state.value - value) > 0.01f) {
+            state.value = value
+        }
     }
+    return state
+}
 
 internal const val SONORA_REPOSITORY = "https://github.com/Darkstar085/Sonora"
 

@@ -247,9 +247,7 @@ private fun SortOptionIcon(
         },
         contentDescription = null,
         tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .size(20.dp)
-            .accentGradientTint(),
+        modifier = modifier.size(20.dp),
     )
 }
 
