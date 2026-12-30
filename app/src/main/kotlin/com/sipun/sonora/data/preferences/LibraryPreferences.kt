@@ -22,7 +22,7 @@ internal class LibraryPreferences(context: Context) {
 
     fun favoriteIds(): Set<Long> = _favoriteIds.value
 
-    fun toggleFavorite(songId: Long): Boolean {
+    fun toggleFavorite(songId: Long): Boolean = synchronized(stateLock) {
         val favorites = favoriteIds().toMutableSet()
         val isFavorite = if (favorites.add(songId)) {
             true
@@ -34,29 +34,29 @@ internal class LibraryPreferences(context: Context) {
             putStringSet(FAVORITE_IDS, favorites.map(Long::toString).toSet())
         }
         _favoriteIds.value = favorites.toSet()
-        return isFavorite
+        isFavorite
     }
 
     fun playlists(): List<SonoraPlaylist> = _playlists.value
 
-    fun createPlaylist(name: String): SonoraPlaylist? {
+    fun createPlaylist(name: String): SonoraPlaylist? = synchronized(stateLock) {
         val cleanName = name.trim()
-        if (cleanName.isBlank()) return null
-        if (playlists().any { it.name.equals(cleanName, ignoreCase = true) }) return null
+        if (cleanName.isBlank()) return@synchronized null
+        if (playlists().any { it.name.equals(cleanName, ignoreCase = true) }) return@synchronized null
         val playlist = SonoraPlaylist(
-            id = "playlist_" + System.currentTimeMillis(),
+            id = "playlist_" + java.util.UUID.randomUUID(),
             name = cleanName,
             songIds = emptyList(),
         )
         savePlaylists(playlists() + playlist)
-        return playlist
+        playlist
     }
 
-    fun deletePlaylist(id: String) {
+    fun deletePlaylist(id: String) = synchronized(stateLock) {
         savePlaylists(playlists().filterNot { it.id == id })
     }
 
-    fun addToPlaylist(playlistId: String, songId: Long) {
+    fun addToPlaylist(playlistId: String, songId: Long) = synchronized(stateLock) {
         savePlaylists(
             playlists().map {
                 if (it.id == playlistId && songId !in it.songIds) {
@@ -68,7 +68,7 @@ internal class LibraryPreferences(context: Context) {
         )
     }
 
-    fun removeFromPlaylist(playlistId: String, songId: Long) {
+    fun removeFromPlaylist(playlistId: String, songId: Long) = synchronized(stateLock) {
         savePlaylists(
             playlists().map {
                 if (it.id == playlistId) {
@@ -142,6 +142,7 @@ internal class LibraryPreferences(context: Context) {
 
         @Volatile
         private var initialized = false
+        private val stateLock = Any()
         private val _favoriteIds = MutableStateFlow<Set<Long>>(emptySet())
         private val _playlists = MutableStateFlow<List<SonoraPlaylist>>(emptyList())
         private val _excludedFolders = MutableStateFlow<Set<String>>(emptySet())

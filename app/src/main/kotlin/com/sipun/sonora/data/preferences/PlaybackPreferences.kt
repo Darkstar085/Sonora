@@ -42,6 +42,7 @@ internal class PlaybackPreferences(context: Context) {
             mutable.take(MAX_LISTENING_HISTORY)
         }
         val clampedPos = positionMs.coerceAtLeast(0L)
+        val keepPositionIds = (updatedHistory + song.id).toSet()
         preferences.edit {
             putLong(LAST_PLAYED_ID, song.id)
             putString(LAST_PLAYED_TITLE, song.title)
@@ -55,6 +56,13 @@ internal class PlaybackPreferences(context: Context) {
             putBoolean(KEY_SHUFFLE_ENABLED, shuffleEnabled)
             putInt(KEY_REPEAT_MODE, repeatMode)
             putLong("${LAST_PLAYED_POSITION}_${song.id}", clampedPos)
+            val prefix = "${LAST_PLAYED_POSITION}_"
+            preferences.all.keys.forEach { key ->
+                if (key.startsWith(prefix)) {
+                    val id = key.removePrefix(prefix).toLongOrNull()
+                    if (id == null || id !in keepPositionIds) remove(key)
+                }
+            }
             if (updatedHistory !== currentHistory) {
                 putString(LISTENING_HISTORY, updatedHistory.joinToString(","))
             }

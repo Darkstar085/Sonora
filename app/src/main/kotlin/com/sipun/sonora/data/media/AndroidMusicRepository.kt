@@ -75,12 +75,6 @@ class AndroidMusicRepository : MusicRepository {
         cachedSongs = null
     }
 
-    override suspend fun albums(): List<String> =
-        songs().map(Song::album).distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
-
-    override suspend fun artists(): List<String> =
-        songs().map(Song::artist).distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
-
     suspend fun getAvailableFolders(): List<String> = withContext(Dispatchers.IO) {
         val folders = mutableSetOf<String>()
         val projection = arrayOf(
@@ -172,13 +166,13 @@ class AndroidMusicRepository : MusicRepository {
                 val folderPath = dataPath.substringBeforeLast('/', "").ifBlank { relativePathValue }
 
                 val isExcluded = excludedFolders.any { excluded ->
-                    val cleanExcluded = excluded.trim()
-                    if (cleanExcluded.isBlank() || cleanExcluded == "/" || cleanExcluded == "/storage/emulated/0") {
+                    val cleanExcluded = excluded.trim().trimEnd('/')
+                    if (cleanExcluded.isBlank() || cleanExcluded == "/storage/emulated/0") {
                         return@any false
                     }
                     dataPath.equals(cleanExcluded, ignoreCase = true) ||
                             dataPath.startsWith("$cleanExcluded/", ignoreCase = true) ||
-                            relativePathValue.equals(cleanExcluded, ignoreCase = true) ||
+                            relativePathValue.trimEnd('/').equals(cleanExcluded, ignoreCase = true) ||
                             relativePathValue.startsWith("$cleanExcluded/", ignoreCase = true) ||
                             folderPath.equals(cleanExcluded, ignoreCase = true) ||
                             folderPath.startsWith("$cleanExcluded/", ignoreCase = true)
@@ -202,7 +196,7 @@ class AndroidMusicRepository : MusicRepository {
                     } else {
                         null
                     },
-                    trackNumber = cursor.getInt(track).takeIf { it > 0 },
+                    trackNumber = cursor.getInt(track).let { if (it >= 1000) it % 1000 else it }.takeIf { it > 0 },
                     year = cursor.getInt(year).takeIf { it > 0 },
                 )
                 val modifiedSeconds = cursor.getLong(dateModified)
@@ -212,6 +206,7 @@ class AndroidMusicRepository : MusicRepository {
                         dateModified = modifiedSeconds,
                         dataPath = dataPath,
                         contentResolver = contentResolver,
+                        cacheDir = resolvedContext?.cacheDir,
                         uri = uri,
                         fallback = mediaStoreMetadata,
                     ) ?: mediaStoreMetadata
@@ -265,12 +260,13 @@ private fun readWavMetadataCached(
     dateModified: Long,
     dataPath: String,
     contentResolver: ContentResolver,
+    cacheDir: File?,
     uri: Uri,
     fallback: MediaStoreMetadata,
 ): MediaStoreMetadata? {
     val key = CachedWavKey(songId, dateModified)
     wavMetadataCache[key]?.let { return it }
-    val resolved = readWavMetadata(dataPath, contentResolver, uri, fallback)
+    val resolved = readWavMetadata(dataPath, contentResolver, cacheDir, uri, fallback)
     if (resolved != null) {
         wavMetadataCache[key] = resolved
     }
@@ -280,6 +276,7 @@ private fun readWavMetadataCached(
 private fun readWavMetadata(
     dataPath: String,
     contentResolver: ContentResolver,
+    cacheDir: File?,
     uri: Uri,
     fallback: MediaStoreMetadata,
 ): MediaStoreMetadata? {
@@ -291,7 +288,7 @@ private fun readWavMetadata(
             extractWavMetadata(tag, fallback)
         }.getOrNull()
     }
-    val temp = File.createTempFile("sonora-wav-", ".wav")
+    val temp = File.createTempFile("sonora-wav-", ".wav", cacheDir)
     return try {
         contentResolver.openInputStream(uri).use { input ->
             requireNotNull(input)

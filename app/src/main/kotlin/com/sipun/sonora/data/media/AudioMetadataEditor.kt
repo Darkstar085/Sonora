@@ -203,6 +203,10 @@ object AudioMetadataEditor {
 
             AudioTagger.write(audioPath, tag)
 
+            if (getWriteRequestIntentSender(context, audioUri) != null) {
+                throw MediaWriteAccessRequiredException()
+            }
+
             try {
                 resolver.openOutputStream(audioUri, "wt").use { output ->
                     requireNotNull(output) { context.getString(R.string.metadata_error_write_audio) }
@@ -220,6 +224,7 @@ object AudioMetadataEditor {
                 throw e
             }
 
+            val mediaStoreTrack = (metadata.disc ?: 0) * 1000 + (metadata.track ?: 0)
             val mediaStoreUpdated = runCatching {
                 resolver.update(
                     audioUri,
@@ -228,7 +233,7 @@ object AudioMetadataEditor {
                         put(MediaStore.Audio.Media.ARTIST, metadata.artist)
                         put(MediaStore.Audio.Media.ALBUM, metadata.album)
                         put(MediaStore.Audio.Media.YEAR, metadata.year ?: 0)
-                        put(MediaStore.Audio.Media.TRACK, metadata.track ?: 0)
+                        put(MediaStore.Audio.Media.TRACK, mediaStoreTrack)
                     },
                     null,
                     null,
