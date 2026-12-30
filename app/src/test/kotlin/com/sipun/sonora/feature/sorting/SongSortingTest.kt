@@ -62,6 +62,13 @@ class SongSortingTest {
         assertEquals(listOf(1L, 4L, 2L, 3L), sorted.map(Song::id))
     }
 
+    @Test
+    fun emptySongList_returnsEmptyForEverySortOption() {
+        SongSortOption.entries.forEach { option ->
+            assertEquals(emptyList<Song>(), sortSongs(emptyList(), option, listOf(1L, 2L)))
+        }
+    }
+
     private fun song(
         id: Long,
         title: String,

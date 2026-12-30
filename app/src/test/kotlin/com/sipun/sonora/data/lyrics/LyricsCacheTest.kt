@@ -37,4 +37,16 @@ class LyricsCacheTest {
         assertNull(cache.get(key))
         assertTrue(cache.isStale(key, maxAgeMs = 60_000L))
     }
+
+    @Test
+    fun corruptedJsonReturnsNullAndZeroMaxAgeIsStale() {
+        val dir = tempFolder.newFolder("lyrics_corrupt")
+        val cache = LyricsCache(dir)
+        val key = "broken|song"
+        cache.put(key, Lyrics(listOf(LyricsLine("Valid")), synced = false))
+        assertTrue(cache.isStale(key, maxAgeMs = 0L))
+
+        dir.listFiles()?.forEach { it.writeText("{not valid json") }
+        assertNull(cache.get(key))
+    }
 }

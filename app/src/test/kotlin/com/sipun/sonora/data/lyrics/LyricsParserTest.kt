@@ -87,6 +87,26 @@ class LyricsParserTest {
     }
 
     @Test
+    fun preservesLeadingTextBeforeFirstWordTimestamp() {
+        val lyrics = LyricsParser.parse(
+            "[00:12.00]Hello <00:12.50>world"
+        )
+        assertEquals(listOf("Hello world"), lyrics.lines.map(LyricsLine::text))
+        assertEquals(listOf(12_000L), lyrics.lines.mapNotNull(LyricsLine::startMs))
+        assertTrue(lyrics.synced)
+    }
+
+    @Test
+    fun parsesMultiTimestampLinesWithoutRawTagsAndSorts() {
+        val lyrics = LyricsParser.parse(
+            "[00:10.00][00:30.00]Chorus\n[00:20.00]Verse"
+        )
+        assertEquals(listOf(10_000L, 20_000L, 30_000L), lyrics.lines.mapNotNull(LyricsLine::startMs))
+        assertEquals(listOf("Chorus", "Verse", "Chorus"), lyrics.lines.map(LyricsLine::text))
+        assertTrue(lyrics.synced)
+    }
+
+    @Test
     fun returnsEmptyUnsyncedLyricsForBlankInput() {
         val lyrics = LyricsParser.parse("   \n\n  ")
         assertTrue(lyrics.lines.isEmpty())

@@ -1,0 +1,113 @@
+package com.sipun.sonora
+
+import android.content.Context
+import android.net.Uri
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.sipun.sonora.core.update.AppUpdate
+import com.sipun.sonora.core.update.PendingUpdateStore
+import com.sipun.sonora.core.update.UpdateVerifier
+import com.sipun.sonora.navigation.SonoraRoute
+import com.sipun.sonora.widget.SonoraWidgetProvider
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.security.MessageDigest
+
+@RunWith(AndroidJUnit4::class)
+class UpdateAndWidgetInstrumentedTest {
+    private val context by lazy { InstrumentationRegistry.getInstrumentation().targetContext }
+    private var savedUpdatePrefs: Map<String, Any?> = emptyMap()
+
+    @Before
+    fun setUp() {
+        savedUpdatePrefs = context.getSharedPreferences("app_updates", Context.MODE_PRIVATE).all.toMap()
+    }
+
+    @After
+    fun tearDown() {
+        @Suppress("UNCHECKED_CAST")
+        context.getSharedPreferences("app_updates", Context.MODE_PRIVATE).edit().apply {
+            clear()
+            savedUpdatePrefs.forEach { (key, value) ->
+                when (value) {
+                    is Boolean -> putBoolean(key, value)
+                    is Int -> putInt(key, value)
+                    is Long -> putLong(key, value)
+                    is Float -> putFloat(key, value)
+                    is String -> putString(key, value)
+                    is Set<*> -> putStringSet(key, value as Set<String>)
+                }
+            }
+            commit()
+        }
+    }
+
+    @Test
+    fun pendingUpdateStore_roundTripsAndRejectsMissingSha256Prefix() {
+        val store = PendingUpdateStore()
+        val digest = "sha256:" + "a".repeat(64)
+        val update = AppUpdate(
+            tag = "v9.9",
+            version = "9.9",
+            name = "Sonora 9.9",
+            notes = "Test notes",
+            downloadUrl = "https://example.com/Sonora_v9.9.apk",
+            fileName = "Sonora_v9.9.apk",
+            size = 1024L,
+            digest = digest,
+            releaseDate = "Dec 30, 2026",
+        )
+
+        store.save(context, update)
+        val loaded = store.get(context)
+        assertNotNull(loaded)
+        assertEquals("9.9", loaded?.version)
+        assertFalse(store.wasNotified(context, "v9.9"))
+        store.markNotified(context, "v9.9")
+        assertTrue(store.wasNotified(context, "v9.9"))
+
+        context.getSharedPreferences("app_updates", Context.MODE_PRIVATE)
+            .edit().putString("pending_digest", "md5:1234").commit()
+        assertNull(store.get(context))
+
+        store.clear(context)
+        assertNull(store.get(context))
+    }
+
+    @Test
+    fun updateVerifier_verifiesFileOnDevice() {
+        val temp = File.createTempFile("sonora-verify-", ".apk", context.cacheDir)
+        try {
+            val payload = "sonora-android-verify".toByteArray()
+            temp.writeBytes(payload)
+            val hash = MessageDigest.getInstance("SHA-256")
+                .digest(payload)
+                .joinToString("") { "%02x".format(it) }
+            assertTrue(UpdateVerifier.verifyDigest(temp, "sha256:$hash"))
+            assertFalse(UpdateVerifier.verifyDigest(temp, "sha256:" + "f".repeat(64)))
+        } finally {
+            temp.delete()
+        }
+    }
+
+    @Test
+    fun widgetUpdateAllWidgets_completesWithoutCrash() {
+        SonoraWidgetProvider.updateAllWidgets(context)
+    }
+
+    @Test
+    fun sonoraRoute_encodesPercentSignsForSingleDecode() {
+        val albumName = "Night Drive (100%)"
+        val route = SonoraRoute.Album.createRoute(albumName)
+        val encodedArg = route.removePrefix("album/")
+        assertEquals(albumName, Uri.decode(encodedArg))
+    }
+}

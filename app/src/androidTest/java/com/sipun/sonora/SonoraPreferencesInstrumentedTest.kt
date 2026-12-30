@@ -28,6 +28,9 @@ class SonoraPreferencesInstrumentedTest {
     private val testFavoriteId = -999_001L
     private val testExcludedFolder = "/storage/emulated/0/Music/__SonoraTestFolder__"
 
+    private val context by lazy { InstrumentationRegistry.getInstrumentation().targetContext }
+    private var savedPrefsSnapshot: Map<String, Any?> = emptyMap()
+    private var savedOnboardingSnapshot: Map<String, Any?> = emptyMap()
     private var savedTheme: AppTheme = AppTheme.SYSTEM
     private var savedPureBlack: Boolean = false
     private var savedSpeed: Float = 1f
@@ -39,7 +42,11 @@ class SonoraPreferencesInstrumentedTest {
 
     @Before
     fun setUp() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val appPrefs = context.getSharedPreferences("sonora_preferences", android.content.Context.MODE_PRIVATE)
+        val onboardingPrefs = context.getSharedPreferences("sonora_onboarding", android.content.Context.MODE_PRIVATE)
+        savedPrefsSnapshot = appPrefs.all.toMap()
+        savedOnboardingSnapshot = onboardingPrefs.all.toMap()
+
         preferences = SonoraPreferences(context)
         themePreferences = ThemePreferences.from(context)
         onboardingPreferences = OnboardingPreferences(context)
@@ -69,6 +76,27 @@ class SonoraPreferencesInstrumentedTest {
         preferences.setKeepScreenAwake(savedKeepAwake)
         themePreferences.setTheme(savedTheme)
         themePreferences.setPureBlack(savedPureBlack)
+
+        restorePrefs("sonora_preferences", savedPrefsSnapshot)
+        restorePrefs("sonora_onboarding", savedOnboardingSnapshot)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun restorePrefs(name: String, snapshot: Map<String, *>) {
+        context.getSharedPreferences(name, android.content.Context.MODE_PRIVATE).edit().apply {
+            clear()
+            snapshot.forEach { (key, value) ->
+                when (value) {
+                    is Boolean -> putBoolean(key, value)
+                    is Int -> putInt(key, value)
+                    is Long -> putLong(key, value)
+                    is Float -> putFloat(key, value)
+                    is String -> putString(key, value)
+                    is Set<*> -> putStringSet(key, value as Set<String>)
+                }
+            }
+            commit()
+        }
     }
 
     @Test
@@ -143,6 +171,32 @@ class SonoraPreferencesInstrumentedTest {
         )
         assertEquals(60_000L, preferences.lastPlayedPositionMs(testSong.id))
         assertFalse(preferences.isPlaying())
+    }
+
+    @Test
+    fun playlistIds_areUniqueWhenCreatedBackToBack() {
+        val stamp = System.currentTimeMillis()
+        val first = preferences.createPlaylist("Unique A $stamp")!!
+        val second = preferences.createPlaylist("Unique B $stamp")!!
+        createdPlaylistIds += first.id
+        createdPlaylistIds += second.id
+        assertTrue(first.id != second.id)
+    }
+
+    @Test
+    fun saveLastPlayed_prunesOldPositionKeys() {
+        val prefs = context.getSharedPreferences("sonora_preferences", android.content.Context.MODE_PRIVATE)
+        prefs.edit().putLong("last_played_position_777001", 12_345L).commit()
+        val song = Song(
+            id = testFavoriteId,
+            title = "Prune Check",
+            artist = "Artist",
+            album = "Album",
+            durationMs = 180_000L,
+            uri = "content://media/external/audio/media/999002",
+        )
+        preferences.saveLastPlayed(song, positionMs = 5_000L, durationMs = 180_000L)
+        assertFalse(prefs.contains("last_played_position_777001"))
     }
 
     @Test

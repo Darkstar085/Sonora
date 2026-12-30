@@ -36,6 +36,15 @@ class UpdateVersioningTest {
     }
 
     @Test
+    fun releaseNotes_handlesEmptyAndMultipleMarkdownLinks() {
+        assertEquals("", "No bullet lines here".toReleaseNotes())
+        assertEquals(
+            "Updated Media3 and Coil",
+            "- Updated [Media3](https://a.example) and [Coil](https://b.example)".toReleaseNotes(),
+        )
+    }
+
+    @Test
     fun formatReleaseDate_returnsNullForInvalidInput() {
         assertEquals("Jan 2, 2026", UpdateVersioning.formatReleaseDate("2026-01-02T12:30:00Z"))
         assertEquals(null, UpdateVersioning.formatReleaseDate("not-a-date"))
