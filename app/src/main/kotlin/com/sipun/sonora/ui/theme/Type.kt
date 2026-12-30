@@ -12,12 +12,6 @@ import androidx.compose.ui.unit.sp
 import com.sipun.sonora.R
 
 val BrushScriptFont = FontFamily(Font(R.font.satisfy_regular))
-val SyneFont = FontFamily(
-    Font(R.font.syne_regular, FontWeight.Normal),
-    Font(R.font.syne_medium, FontWeight.Medium),
-    Font(R.font.syne_semibold, FontWeight.SemiBold),
-    Font(R.font.syne_bold, FontWeight.Bold),
-)
 val OutfitFont = FontFamily(
     Font(R.font.outfit_regular, FontWeight.Normal),
     Font(R.font.outfit_medium, FontWeight.Medium),
