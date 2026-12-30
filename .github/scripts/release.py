@@ -79,12 +79,13 @@ def verify():
     run([str(signers[-1]), "verify", "--verbose", str(target)])
 
 
-def previous_version():
+def previous_version(exclude_tag=""):
     tags = output(["git", "tag", "--sort=-version:refname", "--list", "v*"]).splitlines()
     version_tags = [
         tag
         for tag in tags
-        if re.fullmatch(r"v\d+(?:\.\d+){1,3}(?:[-+][0-9A-Za-z.-]+)?", tag)
+        if tag != exclude_tag
+        and re.fullmatch(r"v\d+(?:\.\d+){1,3}(?:[-+][0-9A-Za-z.-]+)?", tag)
     ]
     if not version_tags:
         return "", ""
@@ -115,7 +116,7 @@ def split_messages(lines, max_chars=3300):
 
 def notes():
     version, tag, _ = version_info()
-    previous, previous_tag = previous_version()
+    previous, previous_tag = previous_version(exclude_tag=tag)
     release_notes = ["## What's new", ""]
 
     range_value = f"{previous_tag}..HEAD" if previous_tag else "HEAD"
@@ -123,12 +124,13 @@ def notes():
         ["git", "log", range_value, "--no-merges", "--pretty=format:%s"]
     ).splitlines()
 
+    skip_prefixes = ("prepare sonora", "update apk download badge", "commit generated download json")
     seen = set()
     for commit in commits:
         if ":" not in commit:
             continue
         text = commit.split(":", 1)[1].strip()
-        if not text or text in seen:
+        if not text or text in seen or text.lower().startswith(skip_prefixes):
             continue
         seen.add(text)
         release_notes.append(f"- {text[:1].upper()}{text[1:]}")
@@ -237,7 +239,7 @@ def notify():
 
     version, tag, _ = version_info()
     repo = os.environ["GITHUB_REPOSITORY"]
-    prev_version, _ = previous_version()
+    prev_version, _ = previous_version(exclude_tag=tag)
     version_line = (
         f"<code>{html.escape(prev_version)}</code> ➜ <code>{html.escape(version)}</code>"
         if prev_version
