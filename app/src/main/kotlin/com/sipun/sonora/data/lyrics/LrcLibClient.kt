@@ -23,6 +23,12 @@ internal class LrcLibClient {
         val titles = titleVariants(title)
         val artists = artistVariants(artist)
         val urls = linkedSetOf<String>()
+        titles.firstOrNull()?.let { primaryTitle ->
+            artists.firstOrNull()?.let { primaryArtist ->
+                urls += searchUrl(primaryTitle, primaryArtist)
+            }
+            urls += searchUrl(primaryTitle, null)
+        }
         titles.forEach { candidateTitle ->
             artists.take(3).forEach { candidateArtist ->
                 urls += searchUrl(candidateTitle, candidateArtist)

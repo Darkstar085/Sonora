@@ -26,7 +26,7 @@ internal class LyricsRepository(context: Context) {
     private val refreshScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val refreshingKeys = ConcurrentHashMap.newKeySet<String>()
 
-    suspend fun get(song: Song): Lyrics? = withContext(Dispatchers.IO) {
+    suspend fun get(song: Song, forceRefresh: Boolean = false): Lyrics? = withContext(Dispatchers.IO) {
         val sidecar = readSidecarLyrics(song.uri)
         if (sidecar != null && sidecar.lines.isNotEmpty()) return@withContext sidecar
 
@@ -36,11 +36,13 @@ internal class LyricsRepository(context: Context) {
         }
 
         val key = cacheKey(song)
-        cache.get(key)?.takeIf { it.lines.isNotEmpty() }?.let { cached ->
-            if (cache.isStale(key, CACHE_TTL_MS)) {
-                refreshInBackground(key, song)
+        if (!forceRefresh) {
+            cache.get(key)?.takeIf { it.lines.isNotEmpty() }?.let { cached ->
+                if (cache.isStale(key, CACHE_TTL_MS)) {
+                    refreshInBackground(key, song)
+                }
+                return@withContext cached
             }
-            return@withContext cached
         }
 
         if (embedded != null && embedded.lines.isNotEmpty()) {
@@ -157,6 +159,16 @@ internal class LyricsRepository(context: Context) {
 
     private fun readEmbeddedLyrics(uriString: String): Lyrics? {
         val uri = runCatching { uriString.toUri() }.getOrNull() ?: return null
+        val directPath = resolveDirectPath(uri)
+        if (directPath != null) {
+            return runCatching {
+                val tag = AudioTagger.read(Path(directPath)).tag
+                val rawLyrics = tag.first(FieldKey.LYRICS)
+                    ?.takeIf { it.isNotBlank() }
+                    ?: return@runCatching null
+                LyricsParser.parse(rawLyrics).takeIf { it.lines.isNotEmpty() }
+            }.getOrNull()
+        }
         val temporaryFile = createTemporaryAudioFile(appContext.contentResolver, uri) ?: return null
         return try {
             runCatching {
@@ -169,6 +181,25 @@ internal class LyricsRepository(context: Context) {
         } finally {
             temporaryFile.delete()
         }
+    }
+
+    private fun resolveDirectPath(uri: Uri): String? {
+        if (uri.scheme == "file") {
+            return uri.path?.takeIf { File(it).let { f -> f.isFile && f.canRead() } }
+        }
+        if (uri.scheme != "content") return null
+        @Suppress("DEPRECATION")
+        return runCatching {
+            appContext.contentResolver.query(
+                uri,
+                arrayOf(MediaStore.Audio.Media.DATA),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }?.takeIf { File(it).let { f -> f.isFile && f.canRead() } }
+        }.getOrNull()
     }
 
     private fun createTemporaryAudioFile(resolver: ContentResolver, uri: Uri): File? {

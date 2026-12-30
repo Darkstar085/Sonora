@@ -98,7 +98,7 @@ fun LyricsScreen(playerController: PlayerController, onBack: () -> Unit) {
         loading = true
         lyrics = null
         try {
-            lyrics = repository.get(song)
+            lyrics = repository.get(song, forceRefresh = retry > 0)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

@@ -29,25 +29,51 @@ internal object LyricsParser {
                 )
             }
             .toList()
-        return Lyrics(lines, lines.any { it.startMs != null })
+        val synced = lines.any { it.startMs != null }
+        val ordered = if (synced) {
+            lines.sortedBy { it.startMs ?: Long.MAX_VALUE }
+        } else {
+            lines
+        }
+        return Lyrics(ordered, synced)
     }
 
     private fun parseLine(line: String): Sequence<LyricsLine> {
         val wordMatches = wordTimestamp.findAll(line).toList()
         if (wordMatches.isNotEmpty()) {
-            val segments = wordMatches.mapIndexedNotNull { index, match ->
-                val nextStart = wordMatches.getOrNull(index + 1)?.range?.first ?: line.length
-                val text = line.substring(match.range.last + 1, nextStart)
-                    .replace(wordTimestamp, "")
+            val segments = buildList {
+                val leadingRaw = line.substring(0, wordMatches.first().range.first)
+                val leadingTimestamp = lrcTimestamp.findAll(leadingRaw).lastOrNull()
+                val leadingText = leadingRaw
+                    .replace(lrcTimestamp, "")
                     .trim()
                     .replace(voicePrefix, "")
                     .trim()
-                val startMs = timestampToMs(
-                    match.groupValues[1],
-                    match.groupValues[2],
-                    match.groupValues[3],
-                )
-                text.takeIf(String::isNotEmpty)?.let { LyricsLine(it, startMs) }
+                if (leadingText.isNotEmpty()) {
+                    val startMs = leadingTimestamp?.let {
+                        timestampToMs(it.groupValues[1], it.groupValues[2], it.groupValues[3])
+                    } ?: timestampToMs(
+                        wordMatches.first().groupValues[1],
+                        wordMatches.first().groupValues[2],
+                        wordMatches.first().groupValues[3],
+                    )
+                    add(LyricsLine(leadingText, startMs))
+                }
+                wordMatches.forEachIndexed { index, match ->
+                    val nextStart = wordMatches.getOrNull(index + 1)?.range?.first ?: line.length
+                    val text = line.substring(match.range.last + 1, nextStart)
+                        .replace(wordTimestamp, "")
+                        .replace(lrcTimestamp, "")
+                        .trim()
+                        .replace(voicePrefix, "")
+                        .trim()
+                    val startMs = timestampToMs(
+                        match.groupValues[1],
+                        match.groupValues[2],
+                        match.groupValues[3],
+                    )
+                    if (text.isNotEmpty()) add(LyricsLine(text, startMs))
+                }
             }
             if (segments.isEmpty()) return emptySequence()
 
@@ -79,11 +105,11 @@ internal object LyricsParser {
 
         val matches = lrcTimestamp.findAll(line).toList()
         if (matches.isEmpty()) return sequenceOf(LyricsLine(line.trim()))
+        val text = line.replace(lrcTimestamp, "")
+            .trim()
+            .replace(voicePrefix, "")
+            .trim()
         return matches.map { match ->
-            val text = line.substring(match.range.last + 1)
-                .trim()
-                .replace(voicePrefix, "")
-                .trim()
             LyricsLine(
                 text = text,
                 startMs = timestampToMs(
