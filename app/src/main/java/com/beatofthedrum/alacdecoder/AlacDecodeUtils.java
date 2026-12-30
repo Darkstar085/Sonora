@@ -348,11 +348,6 @@ class AlacDecodeUtils {
         buffer_out = error_buffer;
 
         if (predictor_coef_num == 0) {
-            if (output_size <= 1)
-                return (buffer_out);
-            int sizeToCopy = 0;
-            sizeToCopy = (output_size - 1) * 4;
-            System.arraycopy(error_buffer, 1, buffer_out, 1, sizeToCopy);
             return (buffer_out);
         }
 
