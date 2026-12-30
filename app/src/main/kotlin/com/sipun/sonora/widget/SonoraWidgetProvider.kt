@@ -38,11 +38,12 @@ import com.sipun.sonora.data.preferences.AppTheme
 import com.sipun.sonora.data.preferences.SonoraPreferences
 import com.sipun.sonora.data.preferences.ThemePreferences
 import com.sipun.sonora.domain.Song
+import com.sipun.sonora.feature.nowplaying.formatPlaybackTime
 import com.sipun.sonora.player.ArtworkLoader
 import com.sipun.sonora.player.SonoraPlaybackService
+import com.sipun.sonora.ui.theme.accentGradientColors
 import com.sipun.sonora.ui.theme.wallpaperPalette
 import java.io.InputStream
-import java.util.Locale
 
 class SonoraWidgetProvider : AppWidgetProvider() {
 
@@ -58,7 +59,8 @@ class SonoraWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        when (intent.action) {
+        val action = intent.action ?: return
+        when (action) {
             ACTION_WIDGET_PLAY_PAUSE -> withMediaController(context) { controller ->
                 if (controller.isPlaying) {
                     controller.pause()
@@ -87,19 +89,23 @@ class SonoraWidgetProvider : AppWidgetProvider() {
                         controller.play()
                     }
                 }
+                updateAllWidgets(context)
             }
 
             ACTION_WIDGET_SKIP_NEXT -> withMediaController(context) { controller ->
                 if (controller.hasNextMediaItem()) controller.seekToNextMediaItem()
+                updateAllWidgets(context)
             }
 
             ACTION_WIDGET_SKIP_PREVIOUS -> withMediaController(context) { controller ->
                 if (controller.currentPosition > 3_000L) controller.seekTo(0L)
                 else if (controller.hasPreviousMediaItem()) controller.seekToPreviousMediaItem()
+                updateAllWidgets(context)
             }
 
             ACTION_WIDGET_TOGGLE_SHUFFLE -> withMediaController(context) { controller ->
                 controller.shuffleModeEnabled = !controller.shuffleModeEnabled
+                updateAllWidgets(context)
             }
 
             ACTION_WIDGET_CYCLE_REPEAT -> withMediaController(context) { controller ->
@@ -108,6 +114,7 @@ class SonoraWidgetProvider : AppWidgetProvider() {
                     Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
                     else -> Player.REPEAT_MODE_OFF
                 }
+                updateAllWidgets(context)
             }
         }
     }
@@ -118,6 +125,11 @@ class SonoraWidgetProvider : AppWidgetProvider() {
         const val ACTION_WIDGET_SKIP_PREVIOUS = "com.sipun.sonora.ACTION_WIDGET_SKIP_PREVIOUS"
         const val ACTION_WIDGET_TOGGLE_SHUFFLE = "com.sipun.sonora.ACTION_WIDGET_TOGGLE_SHUFFLE"
         const val ACTION_WIDGET_CYCLE_REPEAT = "com.sipun.sonora.ACTION_WIDGET_CYCLE_REPEAT"
+        private const val MAX_WIDGET_ARTWORK_PX = 256
+        @Volatile
+        private var lastArtworkKey: String? = null
+        @Volatile
+        private var lastArtworkBitmap: Bitmap? = null
 
         fun updateAllWidgets(context: Context) {
             val appWidgetManager = AppWidgetManager.getInstance(context)
@@ -175,8 +187,8 @@ class SonoraWidgetProvider : AppWidgetProvider() {
                 }
                 views.setTextViewText(R.id.widget_song_artist, artistAlbumText)
 
-                views.setTextViewText(R.id.widget_time_current, formatTime(positionMs))
-                views.setTextViewText(R.id.widget_time_total, formatTime(durationMs))
+                views.setTextViewText(R.id.widget_time_current, formatPlaybackTime(positionMs))
+                views.setTextViewText(R.id.widget_time_total, formatPlaybackTime(durationMs))
 
                 val progress = if (durationMs > 0L) {
                     ((positionMs.toFloat() / durationMs.toFloat()) * 100).toInt().coerceIn(0, 100)
@@ -316,20 +328,10 @@ class SonoraWidgetProvider : AppWidgetProvider() {
                     }
 
                     themePrefs.accentStyle.value == AccentStyle.GRADIENT -> {
-                        when (themePrefs.accentGradient.value) {
-                            AccentGradient.SUNSET -> 0xFF667EEA.toInt()
-                            AccentGradient.OCEAN -> 0xFF00C6FF.toInt()
-                            AccentGradient.AURORA -> 0xFF43E97B.toInt()
-                            AccentGradient.PURPLE_HAZE -> 0xFF8E44AD.toInt()
-                            AccentGradient.PEACH -> 0xFFFF7E5F.toInt()
-                            AccentGradient.EMERALD -> 0xFF11998E.toInt()
-                            AccentGradient.CHERRY -> 0xFFFF2D55.toInt()
-                            AccentGradient.ROYAL -> 0xFF56CCF2.toInt()
-                            AccentGradient.AMBER -> 0xFFFF6EC7.toInt()
-                            AccentGradient.MINT -> 0xFF0F2027.toInt()
-                            AccentGradient.ROSE -> 0xFFA18CD1.toInt()
-                            AccentGradient.INDIGO -> 0xFFFF9966.toInt()
-                            AccentGradient.CUSTOM -> themePrefs.customGradientStart.value
+                        if (themePrefs.accentGradient.value == AccentGradient.CUSTOM) {
+                            themePrefs.customGradientStart.value
+                        } else {
+                            accentGradientColors(themePrefs.accentGradient.value).first().toArgb()
                         }
                     }
 
@@ -340,10 +342,11 @@ class SonoraWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private inline fun withMediaController(
+        private fun SonoraWidgetProvider.withMediaController(
             context: Context,
-            crossinline action: (MediaController) -> Unit,
+            action: (MediaController) -> Unit,
         ) {
+            val pendingResult = goAsync()
             val appContext = context.applicationContext
             val future = MediaController.Builder(
                 appContext,
@@ -354,31 +357,49 @@ class SonoraWidgetProvider : AppWidgetProvider() {
             ).buildAsync()
             future.addListener({
                 try {
-                    val controller = future.get()
-                    action(controller)
-                    MediaController.releaseFuture(future)
+                    action(future.get())
                 } catch (_: Exception) {
+                } finally {
+                    MediaController.releaseFuture(future)
+                    pendingResult.finish()
                 }
             }, ContextCompat.getMainExecutor(appContext))
         }
 
-        private fun formatTime(ms: Long): String {
-            val totalSeconds = (ms / 1000).coerceAtLeast(0)
-            val minutes = totalSeconds / 60
-            val seconds = totalSeconds % 60
-            return String.format(Locale.getDefault(), "%d:%02d", minutes, seconds)
+        private fun loadArtworkBitmap(context: Context, song: Song): Bitmap? {
+            val key = "${song.id}|${song.albumArtUri}|${song.uri}"
+            if (lastArtworkKey == key) {
+                lastArtworkBitmap?.takeUnless { it.isRecycled }?.let { return it }
+            }
+            val original = decodeSampledArtwork(context, song)
+            val rounded = original?.let {
+                try {
+                    getRoundedCornerBitmap(it, 24f)
+                } finally {
+                    it.recycle()
+                }
+            }
+            lastArtworkKey = key
+            lastArtworkBitmap = rounded
+            return rounded
         }
 
-        private fun loadArtworkBitmap(context: Context, song: Song): Bitmap? {
+        private fun decodeSampledArtwork(context: Context, song: Song): Bitmap? {
             val artUriStr = song.albumArtUri
             if (!artUriStr.isNullOrBlank()) {
                 try {
                     val uri = artUriStr.toUri()
-                    val inputStream: InputStream? = context.contentResolver.openInputStream(uri)
-                    val original = BitmapFactory.decodeStream(inputStream)
-                    inputStream?.close()
-                    if (original != null) {
-                        return getRoundedCornerBitmap(original, 24f)
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream, null, bounds)
+                    }
+                    if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                        val options = BitmapFactory.Options().apply {
+                            inSampleSize = calculateSampleSize(bounds.outWidth, bounds.outHeight)
+                        }
+                        context.contentResolver.openInputStream(uri)?.use { stream: InputStream ->
+                            BitmapFactory.decodeStream(stream, null, options)
+                        }?.let { return it }
                     }
                 } catch (_: Exception) {
                 }
@@ -386,18 +407,31 @@ class SonoraWidgetProvider : AppWidgetProvider() {
 
             if (song.uri.isNotBlank()) {
                 try {
-                    val artworkLoader = ArtworkLoader(context.applicationContext)
-                    val bytes = artworkLoader.extractEmbeddedArtwork(song.uri.toUri())
+                    val bytes = ArtworkLoader(context.applicationContext)
+                        .extractEmbeddedArtwork(song.uri.toUri())
                     if (bytes != null) {
-                        val original = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        if (original != null) {
-                            return getRoundedCornerBitmap(original, 24f)
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                        if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                            val options = BitmapFactory.Options().apply {
+                                inSampleSize = calculateSampleSize(bounds.outWidth, bounds.outHeight)
+                            }
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+                                ?.let { return it }
                         }
                     }
                 } catch (_: Exception) {
                 }
             }
             return null
+        }
+
+        private fun calculateSampleSize(width: Int, height: Int): Int {
+            var sampleSize = 1
+            while (width / sampleSize > MAX_WIDGET_ARTWORK_PX || height / sampleSize > MAX_WIDGET_ARTWORK_PX) {
+                sampleSize *= 2
+            }
+            return sampleSize
         }
 
         private fun getRoundedCornerBitmap(bitmap: Bitmap, cornerRadiusDp: Float): Bitmap {

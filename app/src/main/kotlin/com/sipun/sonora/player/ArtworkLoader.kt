@@ -16,6 +16,7 @@ internal class ArtworkLoader(private val context: Context) {
     companion object {
         private const val MAX_ARTWORK_SIZE = 512
         private const val MAX_ARTWORK_BYTES = 2 * 1024 * 1024
+        private const val MAX_SOURCE_ARTWORK_BYTES = 16 * 1024 * 1024
         private const val MAX_MEMORY_CACHE_BYTES = 20 * 1024 * 1024
         private val memoryCache =
             object : android.util.LruCache<String, ByteArray>(MAX_MEMORY_CACHE_BYTES) {
@@ -63,7 +64,7 @@ internal class ArtworkLoader(private val context: Context) {
 
         val result = try {
             context.contentResolver.openInputStream(uri)?.use { input ->
-                val bytes = input.readBytes()
+                val bytes = readBytesLimited(input, MAX_SOURCE_ARTWORK_BYTES) ?: return@use null
                 if (bytes.size <= MAX_ARTWORK_BYTES) bytes else resizeArtwork(bytes)
             }
         } catch (_: Exception) {
@@ -87,7 +88,7 @@ internal class ArtworkLoader(private val context: Context) {
                 if (cursor.moveToFirst()) {
                     cursor.getString(0)
                         .substringAfterLast('.', "")
-                        .takeIf { it.isNotBlank() }
+                        .takeIf { it.isNotBlank() && !it.contains('/') }
                         ?.let { ".$it" }
                 } else {
                     null
@@ -111,6 +112,20 @@ internal class ArtworkLoader(private val context: Context) {
         } finally {
             temp?.delete()
         }
+    }
+
+    private fun readBytesLimited(input: java.io.InputStream, maxBytes: Int): ByteArray? {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > maxBytes) return null
+            output.write(buffer, 0, read)
+        }
+        return output.toByteArray()
     }
 
     private fun resizeArtwork(embedded: ByteArray): ByteArray? {

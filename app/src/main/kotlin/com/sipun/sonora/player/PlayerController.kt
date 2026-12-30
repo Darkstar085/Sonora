@@ -40,7 +40,9 @@ class PlayerController(context: Context) {
     private var sleepTimerJob: Job? = null
     private var widgetUpdateJob: Job? = null
     private var lastPersistedElapsedMs = 0L
+    private var lastPersistedKey: String? = null
     private var lastWidgetUpdateElapsedMs = 0L
+    private var lastWidgetKey: String? = null
     private val _state = MutableStateFlow(
         PlayerState(playbackSpeed = preferences.playbackSpeed()),
     )
@@ -98,7 +100,7 @@ class PlayerController(context: Context) {
                     if (mediaController.isPlaying) startPositionUpdates()
                 }
             },
-            context.mainExecutor,
+            appContext.mainExecutor,
         )
     }
 
@@ -138,7 +140,7 @@ class PlayerController(context: Context) {
                 mediaController.setMediaItem(
                     MediaItem.Builder()
                         .setUri(uri)
-                        .setMediaId(uri.toString().hashCode().toLong().toString())
+                        .setMediaId("ext:$uri")
                         .setMediaMetadata(metadata)
                         .build(),
                 )
@@ -229,6 +231,17 @@ class PlayerController(context: Context) {
         } else {
             updateState()
         }
+    }
+
+    fun removeSongById(songId: Long) {
+        val mediaController = controller ?: return
+        val index = (0 until mediaController.mediaItemCount).firstOrNull {
+            mediaController.getMediaItemAt(it).mediaId == songId.toString()
+        }
+        if (index != null) {
+            removeFromQueue(index)
+        }
+        AndroidMusicRepository.notifyMetadataChanged()
     }
 
     fun clearQueue() {
@@ -355,13 +368,19 @@ class PlayerController(context: Context) {
     fun updateCurrentSong(song: Song) {
         val mediaController = controller ?: return
         val index = mediaController.currentMediaItemIndex
-        if (index < 0) return
-        val position = mediaController.currentPosition
-        val wasPlaying = mediaController.isPlaying
+        if (index !in 0 until mediaController.mediaItemCount) return
+        val current = mediaController.getMediaItemAt(index)
+        val metadata = current.mediaMetadata.buildUpon()
+            .setTitle(song.title)
+            .setArtist(song.artist)
+            .setAlbumTitle(song.album)
+            .setArtworkUri(song.albumArtUri?.let(Uri::parse))
+            .build()
         _state.value = _state.value.copy(artworkData = null)
-        mediaController.replaceMediaItem(index, toMediaItem(song))
-        mediaController.seekTo(position)
-        if (wasPlaying) mediaController.play()
+        mediaController.replaceMediaItem(
+            index,
+            current.buildUpon().setMediaMetadata(metadata).build(),
+        )
         updateState(_state.value.queue.map { if (it.id == song.id) song else it })
         loadCurrentArtwork()
     }
@@ -498,8 +517,9 @@ class PlayerController(context: Context) {
                     ?: artworkLoader.loadArtwork(item.mediaMetadata.artworkUri)
             } ?: return@launch
 
+            val currentIndex = mediaController.currentMediaItemIndex
             val current = mediaController.currentMediaItem ?: return@launch
-            if (current.mediaId != item.mediaId) return@launch
+            if (current.mediaId != item.mediaId || currentIndex !in 0 until mediaController.mediaItemCount) return@launch
 
             val metadata = current.mediaMetadata.buildUpon()
                 .setArtworkData(
@@ -508,7 +528,7 @@ class PlayerController(context: Context) {
                 )
                 .build()
             mediaController.replaceMediaItem(
-                mediaController.currentMediaItemIndex,
+                currentIndex,
                 current.buildUpon()
                     .setMediaMetadata(metadata)
                     .build(),
@@ -559,17 +579,28 @@ class PlayerController(context: Context) {
         val audioBitrate = audioFormat?.bitrate?.takeIf { it > 0 } ?: 0
         val audioSampleRate = audioFormat?.sampleRate?.takeIf { it > 0 } ?: 0
         val audioChannelCount = audioFormat?.channelCount?.takeIf { it > 0 } ?: 0
-        val audioBitDepth = audioFormat?.initializationData
-            ?.firstOrNull()
-            ?.takeIf { it.size > 5 }
-            ?.get(5)?.toInt()?.and(0xff)
-            ?.takeIf { it == 16 || it == 24 || it == 32 } ?: 0
+        val audioBitDepth = if (
+            androidx.media3.common.MimeTypes.AUDIO_ALAC.equals(audioFormat?.sampleMimeType, ignoreCase = true)
+        ) {
+            audioFormat?.initializationData
+                ?.firstOrNull()
+                ?.takeIf { it.size > 5 }
+                ?.get(5)?.toInt()?.and(0xff)
+                ?.takeIf { it == 16 || it == 24 || it == 32 } ?: 0
+        } else {
+            0
+        }
 
-        currentSong?.let { song ->
+        val persistKey = currentSong?.let {
+            "${it.id}|$isPlaying|$shuffleEnabled|$repeatModeInt"
+        }
+        val stateChanged = persistKey != lastPersistedKey
+        if (currentSong != null && stateChanged) {
+            lastPersistedKey = persistKey
             lastPersistedElapsedMs = SystemClock.elapsedRealtime()
             artworkScope.launch(Dispatchers.IO) {
                 preferences.saveLastPlayed(
-                    song = song,
+                    song = currentSong,
                     positionMs = position,
                     durationMs = duration,
                     isPlaying = isPlaying,
@@ -578,6 +609,9 @@ class PlayerController(context: Context) {
                 )
             }
         }
+        val widgetKey = "$persistKey|${currentSong?.title}"
+        val widgetChanged = widgetKey != lastWidgetKey
+        lastWidgetKey = widgetKey
         _state.value = _state.value.copy(
             currentSong = currentSong,
             artworkData = _state.value.artworkData,
@@ -585,7 +619,9 @@ class PlayerController(context: Context) {
             positionMs = position,
             durationMs = duration,
             queue = resolvedQueue,
-            queueIndex = currentSong?.let(resolvedQueue::indexOf) ?: -1,
+            queueIndex = mediaController.currentMediaItemIndex.takeIf { it in resolvedQueue.indices }
+                ?: currentSong?.let(resolvedQueue::indexOf)
+                ?: -1,
             hasPrevious = mediaController.hasPreviousMediaItem(),
             hasNext = mediaController.hasNextMediaItem(),
             shuffleEnabled = shuffleEnabled,
@@ -601,7 +637,9 @@ class PlayerController(context: Context) {
             audioBitDepth = audioBitDepth,
             audioMimeType = audioFormat?.sampleMimeType,
         )
-        scheduleWidgetUpdate(force = true)
+        if (widgetChanged) {
+            scheduleWidgetUpdate(force = true)
+        }
     }
 
     private fun MediaItem.toSong(): Song {

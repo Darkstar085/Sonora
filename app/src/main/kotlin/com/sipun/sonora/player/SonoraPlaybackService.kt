@@ -78,6 +78,7 @@ class SonoraPlaybackService : MediaSessionService() {
     private var crossfadeDurationMs = 0L
     private val normalizationVolumes = mutableMapOf<ExoPlayer, Float>()
     private val normalizationEffects = mutableMapOf<ExoPlayer, LoudnessEnhancer?>()
+    private val normalizationAppliedGainMb = mutableMapOf<ExoPlayer, Int>()
     private val normalizationMetadata = mutableMapOf<ExoPlayer, Metadata>()
 
     override fun onCreate() {
@@ -163,6 +164,8 @@ class SonoraPlaybackService : MediaSessionService() {
         ) {
             transitionHandler.removeCallbacks(nonGaplessResumeRunnable)
             val active = activePlayer ?: return
+            normalizationMetadata.remove(active)
+            clearNormalization(active)
 
             if (crossfadePlayer != null) {
                 when {
@@ -269,7 +272,7 @@ class SonoraPlaybackService : MediaSessionService() {
 
     private fun maybePrepareCrossfade(active: ExoPlayer, crossfadeMs: Long) {
         if (!active.isPlaying || active.currentMediaItemIndex < 0) return
-        if (active.repeatMode == Player.REPEAT_MODE_ONE) return
+        if (active.repeatMode == Player.REPEAT_MODE_ONE || active.shuffleModeEnabled) return
 
         val duration = active.duration
         if (duration == C.TIME_UNSET || duration <= 0L) return
@@ -286,7 +289,6 @@ class SonoraPlaybackService : MediaSessionService() {
 
         next.setMediaItems(items, nextIndex, 0L)
         addNormalizationListener(next)
-        next.shuffleModeEnabled = active.shuffleModeEnabled
         next.repeatMode = active.repeatMode
         next.playbackParameters = active.playbackParameters
         next.volume = 0f
@@ -317,7 +319,12 @@ class SonoraPlaybackService : MediaSessionService() {
             return
         }
 
-        val remaining = active.duration - active.currentPosition
+        val duration = active.duration
+        if (duration == C.TIME_UNSET || duration <= 0L) {
+            cancelCrossfade()
+            return
+        }
+        val remaining = duration - active.currentPosition
         if (crossfadeStartElapsedMs == 0L) {
             if (remaining <= crossfadeDurationMs) {
                 next.play()
@@ -424,9 +431,10 @@ class SonoraPlaybackService : MediaSessionService() {
                 }
 
                 is Mp3InfoReplayGain -> {
-                    val field = entry.field1 ?: entry.field2
-                    if (field != null && field.name == Mp3InfoReplayGain.GainField.NAME_RADIO) {
-                        gainDb = field.gain
+                    val radioField = listOfNotNull(entry.field1, entry.field2)
+                        .firstOrNull { it.name == Mp3InfoReplayGain.GainField.NAME_RADIO }
+                    if (radioField != null) {
+                        gainDb = radioField.gain
                     }
                     if (entry.peak > 0f) peak = entry.peak
                 }
@@ -456,12 +464,16 @@ class SonoraPlaybackService : MediaSessionService() {
                 return
             }
             try {
-                val enhancer =
-                    normalizationEffects[player] ?: LoudnessEnhancer(sessionId).also {
+                val targetGainMb = (safeGain * 100f).toInt()
+                val existing = normalizationEffects[player]
+                if (existing == null || normalizationAppliedGainMb[player] != targetGainMb) {
+                    val enhancer = existing ?: LoudnessEnhancer(sessionId).also {
                         normalizationEffects[player] = it
                     }
-                enhancer.setTargetGain((safeGain * 100f).toInt())
-                enhancer.enabled = true
+                    enhancer.setTargetGain(targetGainMb)
+                    enhancer.enabled = true
+                    normalizationAppliedGainMb[player] = targetGainMb
+                }
                 player.volume = 1f
             } catch (_: RuntimeException) {
                 releaseNormalizationEffect(player)
@@ -479,6 +491,7 @@ class SonoraPlaybackService : MediaSessionService() {
     }
 
     private fun releaseNormalizationEffect(player: ExoPlayer) {
+        normalizationAppliedGainMb.remove(player)
         normalizationEffects.remove(player)?.let { effect ->
             try {
                 effect.enabled = false
