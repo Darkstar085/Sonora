@@ -75,8 +75,11 @@ import com.sipun.sonora.data.preferences.SonoraPreferences
 import com.sipun.sonora.data.preferences.ThemePreferences
 import com.sipun.sonora.ui.components.SonoraBackButton
 import com.sipun.sonora.ui.theme.BrushScriptFont
+import com.sipun.sonora.ui.theme.LocalGlassBackdrop
+import com.sipun.sonora.ui.theme.SonoraBackdropBox
 import com.sipun.sonora.ui.theme.classifyWindowLayout
 import com.sipun.sonora.ui.theme.readWallpaperSeed
+import io.github.itshedimisawi.vitro.rememberGlassBackdrop
 
 private enum class SettingsCategory {
     APPEARANCE,
@@ -111,6 +114,8 @@ fun SettingsScreen(
     val normalizeVolume by playbackPreferences.normalizeVolumeFlow.collectAsStateWithLifecycle()
     val keepScreenAwake by playbackPreferences.keepScreenAwakeFlow.collectAsStateWithLifecycle()
     var showFolderDialog by rememberSaveable { mutableStateOf(false) }
+    var showSupportSheet by rememberSaveable { mutableStateOf(false) }
+    var showLicenseSheet by rememberSaveable { mutableStateOf(false) }
     var mediaManagementAllowed by remember(context) {
         mutableStateOf(
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -305,6 +310,10 @@ fun SettingsScreen(
         }.getOrDefault("1.0")
     }
 
+    val settingsBackdrop = rememberGlassBackdrop()
+    androidx.compose.runtime.CompositionLocalProvider(LocalGlassBackdrop provides settingsBackdrop) {
+    Box(modifier = Modifier.fillMaxSize()) {
+    SonoraBackdropBox(backdrop = settingsBackdrop, modifier = Modifier.fillMaxSize()) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -400,6 +409,8 @@ fun SettingsScreen(
                             onOpenBatterySettings = ::openBatterySettings,
                             appVersionName = appVersionName,
                             onCheckForUpdates = onCheckForUpdates,
+                            onShowSupport = { showSupportSheet = true },
+                            onShowLicense = { showLicenseSheet = true },
                         )
                         Spacer(Modifier.height(112.dp))
                     }
@@ -495,6 +506,8 @@ fun SettingsScreen(
                                 onOpenBatterySettings = ::openBatterySettings,
                                 appVersionName = appVersionName,
                                 onCheckForUpdates = onCheckForUpdates,
+                                onShowSupport = { showSupportSheet = true },
+                                onShowLicense = { showLicenseSheet = true },
                             )
                             Spacer(Modifier.height(112.dp))
                         }
@@ -503,11 +516,20 @@ fun SettingsScreen(
             }
         }
     }
+    }
 
     if (showFolderDialog) {
         FolderManagementDialog(
             onDismiss = { showFolderDialog = false },
         )
+    }
+    if (showSupportSheet) {
+        AboutSupportSheet(onDismiss = { showSupportSheet = false })
+    }
+    if (showLicenseSheet) {
+        AboutLicenseSheet(onDismiss = { showLicenseSheet = false })
+    }
+    }
     }
 }
 
@@ -631,6 +653,8 @@ private fun SettingsCategoryDetail(
     onOpenBatterySettings: (Boolean) -> Unit,
     appVersionName: String,
     onCheckForUpdates: () -> Unit,
+    onShowSupport: () -> Unit,
+    onShowLicense: () -> Unit,
 ) {
     when (category) {
         SettingsCategory.APPEARANCE -> {
@@ -686,6 +710,8 @@ private fun SettingsCategoryDetail(
             AboutSettingsSection(
                 appVersionName = appVersionName,
                 onCheckForUpdates = onCheckForUpdates,
+                onShowSupport = onShowSupport,
+                onShowLicense = onShowLicense,
             )
         }
     }

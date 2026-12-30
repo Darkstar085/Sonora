@@ -17,9 +17,11 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,6 +32,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.sipun.sonora.data.preferences.SonoraPreferences
 import com.sipun.sonora.player.PlayerController
+import com.sipun.sonora.ui.theme.LocalGlassBackdrop
+import com.sipun.sonora.ui.theme.LocalModalSheetCount
+import com.sipun.sonora.ui.theme.SonoraBackdropBox
+import io.github.itshedimisawi.vitro.rememberGlassBackdrop
 
 @Composable
 fun SonoraApp(
@@ -81,7 +87,14 @@ fun SonoraApp(
         onDispose { player.release() }
     }
 
+    val backdrop = rememberGlassBackdrop()
+    val modalSheetCount = remember { mutableIntStateOf(0) }
+    CompositionLocalProvider(
+        LocalGlassBackdrop provides backdrop,
+        LocalModalSheetCount provides modalSheetCount,
+    ) {
     Box(modifier = Modifier.fillMaxSize()) {
+        SonoraBackdropBox(backdrop = backdrop, modifier = Modifier.fillMaxSize()) {
         SonoraNavGraph(
             navController = navController,
             player = player,
@@ -226,14 +239,16 @@ fun SonoraApp(
                 }
             },
         )
+        }
 
         SonoraMiniPlayerOverlay(
             player = player,
             playerState = playerState,
-            visible = showMiniPlayer,
+            visible = showMiniPlayer && modalSheetCount.intValue == 0,
             onOpenNowPlaying = {
                 navController.navigate(SonoraRoute.NowPlaying.route) { launchSingleTop = true }
             },
         )
+    }
     }
 }

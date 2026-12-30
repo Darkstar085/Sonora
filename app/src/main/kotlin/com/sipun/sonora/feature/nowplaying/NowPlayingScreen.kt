@@ -39,7 +39,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.MoreHoriz
@@ -57,7 +56,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -96,9 +94,15 @@ import com.sipun.sonora.player.PlayerState
 import com.sipun.sonora.player.RepeatMode
 import com.sipun.sonora.ui.components.AddToPlaylistDialog
 import com.sipun.sonora.ui.components.SongArtworkImage
+import com.sipun.sonora.ui.components.SonoraBackButton
 import com.sipun.sonora.ui.theme.LocalAccentBrush
+import com.sipun.sonora.ui.theme.LocalGlassBackdrop
+import com.sipun.sonora.ui.theme.SonoraBackdropBox
 import com.sipun.sonora.ui.theme.accentGradientTint
 import com.sipun.sonora.ui.theme.classifyWindowLayout
+import com.sipun.sonora.ui.theme.rememberAlphaHairlineColor
+import com.sipun.sonora.ui.theme.sonoraGlassSurface
+import io.github.itshedimisawi.vitro.rememberGlassBackdrop
 import kotlinx.coroutines.launch
 
 @Composable
@@ -222,54 +226,6 @@ fun NowPlayingScreen(
         state.currentSong?.let { song ->
             AddToPlaylistDialog(song.id, preferences) { showPlaylistPicker = false }
         }
-    }
-
-    if (showMore) {
-        MoreOptionsSheet(
-            playbackSpeed = state.playbackSpeed,
-            sleepTimerRemainingMs = state.sleepTimerRemainingMs,
-            onDismiss = { showMore = false },
-            onAlbum = {
-                showMore = false
-                state.currentSong?.let { onOpenAlbum(it.album) }
-            },
-            onArtist = {
-                showMore = false
-                state.currentSong?.let { onOpenArtist(it.artist) }
-            },
-            onPlaylist = {
-                showMore = false
-                showPlaylistPicker = true
-            },
-            onRingtone = {
-                showMore = false
-                state.currentSong?.let { setAsRingtone(context, it) }
-            },
-            onSleepTimer = {
-                showMore = false
-                showSleepTimer = true
-            },
-            onSpeed = {
-                showMore = false
-                showSpeed = true
-            },
-            onEqualizer = {
-                showMore = false
-                openEqualizer(context)
-            },
-            onEditMetadata = {
-                showMore = false
-                showEditMetadata = true
-            },
-            onInfo = {
-                showMore = false
-                showInfo = true
-            },
-            onRemove = {
-                showMore = false
-                showRemoveConfirmation = true
-            },
-        )
     }
 
     if (showQueue) {
@@ -402,33 +358,17 @@ fun NowPlayingScreen(
         }
     }
 
+    val nowPlayingBackdrop = rememberGlassBackdrop()
+    androidx.compose.runtime.CompositionLocalProvider(LocalGlassBackdrop provides nowPlayingBackdrop) {
+    Box(modifier = Modifier.fillMaxSize()) {
+    SonoraBackdropBox(backdrop = nowPlayingBackdrop, modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 title = {},
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                            ),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                            modifier = Modifier
-                                .size(24.dp)
-                                .accentGradientTint(),
-                            tint = Color.White,
-                        )
-                    }
-                },
+                navigationIcon = { SonoraBackButton(onClick = onBack) },
                 actions = {},
             )
         },
@@ -605,6 +545,56 @@ fun NowPlayingScreen(
             }
         }
     }
+    }
+    if (showMore) {
+        MoreOptionsSheet(
+            playbackSpeed = state.playbackSpeed,
+            sleepTimerRemainingMs = state.sleepTimerRemainingMs,
+            onDismiss = { showMore = false },
+            onAlbum = {
+                showMore = false
+                state.currentSong?.let { onOpenAlbum(it.album) }
+            },
+            onArtist = {
+                showMore = false
+                state.currentSong?.let { onOpenArtist(it.artist) }
+            },
+            onPlaylist = {
+                showMore = false
+                showPlaylistPicker = true
+            },
+            onRingtone = {
+                showMore = false
+                state.currentSong?.let { setAsRingtone(context, it) }
+            },
+            onSleepTimer = {
+                showMore = false
+                showSleepTimer = true
+            },
+            onSpeed = {
+                showMore = false
+                showSpeed = true
+            },
+            onEqualizer = {
+                showMore = false
+                openEqualizer(context)
+            },
+            onEditMetadata = {
+                showMore = false
+                showEditMetadata = true
+            },
+            onInfo = {
+                showMore = false
+                showInfo = true
+            },
+            onRemove = {
+                showMore = false
+                showRemoveConfirmation = true
+            },
+        )
+    }
+    }
+    }
 }
 
 @Composable
@@ -718,14 +708,16 @@ private fun NowPlayingControlsCard(
     modifier: Modifier = Modifier,
     compactMode: Boolean = false,
 ) {
-    Surface(
+    val cardShape = RoundedCornerShape(28.dp)
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = 12.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 0.dp,
-        shadowElevation = 2.dp,
+            .padding(bottom = 12.dp)
+            .sonoraGlassSurface(
+                shape = cardShape,
+                blurRadius = 14.dp,
+                fallbackBackground = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
     ) {
         Column(
             Modifier

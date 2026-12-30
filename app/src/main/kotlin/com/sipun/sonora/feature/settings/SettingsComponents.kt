@@ -63,6 +63,7 @@ import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.WallpaperPalette
 import com.sipun.sonora.ui.theme.accentGradientColors
 import com.sipun.sonora.ui.theme.accentGradientTint
+import com.sipun.sonora.ui.theme.rememberAlphaHairlineColor
 import com.sipun.sonora.ui.theme.wallpaperPalette
 
 @Composable
@@ -217,20 +218,13 @@ internal fun CustomColorSelector(
 ) {
     val presetColors = listOf(
         Color(0xFFE92B2B),
-        Color(0xFFE57373),
-        Color(0xFF42A5F5),
-        Color(0xFF26A69A),
-        Color(0xFF66BB6A),
-        Color(0xFF9CCC65),
-        Color(0xFFFFB74D),
-        Color(0xFFFF7043),
-        Color(0xFFAB47BC),
-        Color(0xFF7E57C2),
-        Color(0xFF5C6BC0),
-        Color(0xFF26C6DA),
-        Color(0xFF8BC34A),
-        Color(0xFFFFCA28),
-        Color(0xFFFFA726),
+        Color(0xFF2196F3),
+        Color(0xFF5E5CE6),
+        Color(0xFFAF52DE),
+        Color(0xFFFF375F),
+        Color(0xFFFF9F0A),
+        Color(0xFF30D158),
+        Color(0xFF40C8E0),
     )
     val gradients = remember {
         AccentGradient.entries
@@ -269,17 +263,54 @@ internal fun CustomColorSelector(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        Text(
-            stringResource(R.string.settings_custom_color),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            stringResource(R.string.settings_custom_color_detail),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 2.dp),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.settings_custom_color),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    stringResource(R.string.settings_custom_color_detail),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            if (style == com.sipun.sonora.data.preferences.AccentStyle.SOLID) {
+                val hexLabel = remember(color) {
+                    "#%06X".format(color.toArgb() and 0xFFFFFF)
+                }
+                Surface(
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = color.copy(alpha = 0.14f),
+                    border = BorderStroke(0.85.dp, color.copy(alpha = 0.30f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(color)
+                                .border(0.5.dp, Color.White.copy(alpha = 0.45f), androidx.compose.foundation.shape.CircleShape),
+                        )
+                        Text(
+                            text = hexLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        }
         Row(
             Modifier
                 .fillMaxWidth()
@@ -538,30 +569,56 @@ internal fun CustomColorSelector(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 presetColors.forEach { preset ->
+                    val isSelected = color.toArgb() == preset.toArgb()
+                    val circle = androidx.compose.foundation.shape.CircleShape
                     Box(
-                        Modifier
-                            .size(38.dp)
-                            .background(preset, RoundedCornerShape(50))
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(circle)
+                            .then(
+                                if (isSelected) {
+                                    Modifier
+                                        .background(preset.copy(alpha = 0.14f), circle)
+                                        .border(2.dp, preset, circle)
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .clickable {
                                 val presetHsv = FloatArray(3)
                                 android.graphics.Color.colorToHSV(preset.toArgb(), presetHsv)
                                 hue = presetHsv[0]
                                 onColorChange(preset.toArgb())
-                            },
+                            }
+                            .padding(3.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (color.toArgb() == preset.toArgb()) {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp),
-                            )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(circle)
+                                .background(preset, circle)
+                                .border(
+                                    0.85.dp,
+                                    if (isSelected) Color.White.copy(alpha = 0.35f)
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                                    circle,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (isSelected) {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -573,12 +630,14 @@ internal fun CustomColorSelector(
                     .padding(top = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
+                val circle = androidx.compose.foundation.shape.CircleShape
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(12.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Brush.horizontalGradient(hueColors)),
+                        .height(14.dp)
+                        .clip(circle)
+                        .background(Brush.horizontalGradient(hueColors))
+                        .border(0.75.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), circle),
                 )
                 val hueSliderState = rememberSyncedSliderState(hue, 0f..360f)
                 Slider(
@@ -598,10 +657,14 @@ internal fun CustomColorSelector(
                     ),
                     thumb = {
                         Box(
-                            Modifier
-                                .width(4.dp)
-                                .height(34.dp)
-                                .background(Color.White, RoundedCornerShape(50)),
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(circle)
+                                .background(Color.White, circle)
+                                .border(2.5.dp, Color.White, circle)
+                                .padding(4.dp)
+                                .clip(circle)
+                                .background(color, circle),
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -875,6 +938,7 @@ internal fun SettingsGroupedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.85.dp, rememberAlphaHairlineColor()),
         tonalElevation = 0.dp,
     ) {
         Column(

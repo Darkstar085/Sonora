@@ -3,3 +3,5 @@
 
 -keep class com.beatofthedrum.alacdecoder.** { *; }
 -keep class org.jaudiotagger.** { *; }
+-keep class io.github.itshedimisawi.vitro.** { *; }
+-dontwarn io.github.itshedimisawi.vitro.**

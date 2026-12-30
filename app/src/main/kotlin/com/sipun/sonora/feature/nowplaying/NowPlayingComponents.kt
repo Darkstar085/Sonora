@@ -54,10 +54,12 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.sipun.sonora.ui.theme.ConcentricPillButton
+import com.sipun.sonora.ui.theme.PillVariant
+import com.sipun.sonora.ui.theme.SonoraGlassBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -130,22 +132,18 @@ internal fun MoreOptionsSheet(
     onInfo: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    ) {
+    SonoraGlassBottomSheet(onDismiss = onDismiss) {
+        Text(
+            stringResource(R.string.more_options),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+        )
         Column(
             Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .heightIn(max = 540.dp)
+                .verticalScroll(rememberScrollState()),
         ) {
-            Text(
-                stringResource(R.string.more_options),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-            )
             MoreOption(Icons.Default.Album, stringResource(R.string.action_go_to_album), onClick = onAlbum)
             MoreOption(Icons.Default.Person, stringResource(R.string.action_go_to_artist), onClick = onArtist)
             MoreOption(
@@ -188,7 +186,25 @@ internal fun MoreOptionsSheet(
                 onClick = onRemove,
                 destructive = true
             )
-            Spacer(Modifier.height(12.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.75.dp)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+        )
+        Spacer(Modifier.height(12.dp))
+        ConcentricPillButton(
+            onClick = onDismiss,
+            variant = PillVariant.Tonal,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                stringResource(R.string.action_close),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
     }
 }
@@ -201,23 +217,26 @@ private fun MoreOption(
     destructive: Boolean = false,
 ) {
     val color = if (destructive) MaterialTheme.colorScheme.error else LocalContentColor.current
-    ListItem(
-        leadingContent = {
-            Icon(
-                icon,
-                null,
-                tint = color,
-                modifier = if (destructive) Modifier else Modifier.accentGradientTint(),
-            )
-        },
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(
+            icon,
+            null,
+            tint = color,
+            modifier = Modifier
+                .size(24.dp)
+                .then(if (destructive) Modifier else Modifier.accentGradientTint()),
+        )
+        Spacer(Modifier.width(16.dp))
         Text(
             label,
-            color = color
+            style = MaterialTheme.typography.bodyLarge,
+            color = color,
         )
     }
 }

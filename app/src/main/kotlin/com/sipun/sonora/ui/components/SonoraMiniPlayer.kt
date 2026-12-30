@@ -5,6 +5,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -24,7 +26,6 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sipun.sonora.R
 import com.sipun.sonora.player.PlayerController
 import com.sipun.sonora.ui.theme.LocalAccentBrush
+import com.sipun.sonora.ui.theme.sonoraGlassSurface
 
 @Composable
 fun SonoraMiniPlayer(
@@ -56,29 +58,33 @@ fun SonoraMiniPlayer(
         label = "mini_player_progress",
     ).value
 
-    Surface(
+    val barShape = RoundedCornerShape(24.dp)
+    Box(
         modifier = modifier
             .widthIn(max = 560.dp)
             .fillMaxWidth()
             .animateContentSize()
-            .padding(horizontal = 12.dp),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        onClick = onOpenNowPlaying,
+            .padding(horizontal = 12.dp)
+            .sonoraGlassSurface(
+                shape = barShape,
+                interactive = true,
+                blurRadius = 16.dp,
+                fallbackBackground = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+            )
+            .clip(barShape)
+            .clickable(onClick = onOpenNowPlaying),
     ) {
         Column {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 8.dp, top = 7.dp, end = 6.dp, bottom = 7.dp),
+                    .padding(start = 8.dp, top = 7.dp, end = 6.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     Modifier
                         .size(46.dp)
-                        .clip(MaterialTheme.shapes.medium),
+                        .clip(RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     SongArtworkImage(
@@ -95,6 +101,7 @@ fun SonoraMiniPlayer(
                 ) {
                     Text(
                         song.title,
+                        color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -151,13 +158,16 @@ fun SonoraMiniPlayer(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.dp)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    .padding(start = 20.dp, end = 20.dp, bottom = 5.dp)
+                    .height(2.5.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(progress)
                         .fillMaxHeight()
+                        .clip(CircleShape)
                         .background(LocalAccentBrush.current),
                 )
             }
