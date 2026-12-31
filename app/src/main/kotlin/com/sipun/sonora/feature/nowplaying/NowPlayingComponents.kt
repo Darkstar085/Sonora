@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.core.net.toUri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,8 +61,11 @@ import androidx.compose.material3.TextButton
 import com.sipun.sonora.ui.theme.ConcentricPillButton
 import com.sipun.sonora.ui.theme.PillVariant
 import com.sipun.sonora.ui.theme.SonoraGlassBottomSheet
+import com.sipun.sonora.ui.theme.SonoraHostedGlassDialog
+import com.sipun.sonora.ui.theme.sonoraPressScale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,15 +90,20 @@ import kotlinx.coroutines.withContext
 internal fun QuickAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
-        modifier = Modifier.width(68.dp),
+        modifier = modifier.width(68.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         IconButton(
             onClick = onClick,
-            modifier = Modifier.size(54.dp),
+            interactionSource = interactionSource,
+            modifier = Modifier
+                .size(54.dp)
+                .sonoraPressScale(interactionSource, 0.90f),
         ) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
@@ -250,20 +259,8 @@ internal fun QueueDialog(
     onClear: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 460.dp),
-            shape = RoundedCornerShape(28.dp),
-            color = dialogSurfaceColor(),
-            tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
-        ) {
-            Column(Modifier.fillMaxWidth()) {
+    SonoraHostedGlassDialog(onDismiss = onDismiss) {
+        Column(Modifier.fillMaxWidth()) {
                 Text(
                     stringResource(R.string.queue_title),
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -381,58 +378,50 @@ internal fun QueueDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 4.dp),
-                    horizontalArrangement = if (queue.isNotEmpty()) Arrangement.SpaceBetween else Arrangement.End,
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (queue.isNotEmpty()) {
-                        TextButton(onClick = onClear) {
-                            Text(
-                                stringResource(R.string.action_clear_queue),
-                                color = MaterialTheme.colorScheme.primary,
-                            )
+                        ConcentricPillButton(
+                            onClick = onClear,
+                            variant = PillVariant.Neutral,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.action_clear_queue))
                         }
                     }
-                    TextButton(onClick = onDismiss) {
+                    ConcentricPillButton(
+                        onClick = onDismiss,
+                        variant = PillVariant.Tonal,
+                        modifier = Modifier.weight(1f),
+                    ) {
                         Text(stringResource(R.string.action_close))
                     }
                 }
-            }
         }
     }
 }
 
 @Composable
 internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 460.dp),
-            shape = RoundedCornerShape(28.dp),
-            color = dialogSurfaceColor(),
-            tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
+    SonoraHostedGlassDialog(onDismiss = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 520.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(22.dp)
         ) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp)
-            ) {
-                DialogTitle(stringResource(R.string.song_info))
-                Spacer(Modifier.height(20.dp))
-                SongInfoItem(stringResource(R.string.metadata_title), song.title)
-                SongInfoItem(stringResource(R.string.metadata_artist), song.artist)
-                SongInfoItem(stringResource(R.string.metadata_album), song.album)
-                song.genre?.let { SongInfoItem(stringResource(R.string.metadata_genre), it) }
-                song.year?.let { SongInfoItem(stringResource(R.string.metadata_year), it.toString()) }
-                song.trackNumber?.let { SongInfoItem(stringResource(R.string.metadata_track), it.toString()) }
-                song.folder?.let { SongInfoItem(stringResource(R.string.metadata_folder), it) }
-                DialogCloseButton(onDismiss)
-            }
+            DialogTitle(stringResource(R.string.song_info))
+            Spacer(Modifier.height(16.dp))
+            SongInfoItem(stringResource(R.string.metadata_title), song.title)
+            SongInfoItem(stringResource(R.string.metadata_artist), song.artist)
+            SongInfoItem(stringResource(R.string.metadata_album), song.album)
+            song.genre?.let { SongInfoItem(stringResource(R.string.metadata_genre), it) }
+            song.year?.let { SongInfoItem(stringResource(R.string.metadata_year), it.toString()) }
+            song.trackNumber?.let { SongInfoItem(stringResource(R.string.metadata_track), it.toString()) }
+            song.folder?.let { SongInfoItem(stringResource(R.string.metadata_folder), it) }
+            DialogCloseButton(onDismiss)
         }
     }
 }
@@ -480,13 +469,13 @@ private fun DialogTitle(text: String) {
 
 @Composable
 private fun DialogCloseButton(onDismiss: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp),
-        horizontalArrangement = Arrangement.End,
+    Spacer(Modifier.height(14.dp))
+    ConcentricPillButton(
+        onClick = onDismiss,
+        variant = PillVariant.Tonal,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+        Text(stringResource(R.string.action_close))
     }
 }
 
@@ -498,46 +487,34 @@ internal fun PlaybackSpeedDialog(
 ) {
     val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 460.dp),
-            shape = RoundedCornerShape(28.dp),
-            color = dialogSurfaceColor(),
-            tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
+    SonoraHostedGlassDialog(onDismiss = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 520.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(22.dp)
         ) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp)
-            ) {
-                DialogTitle(stringResource(R.string.playback_speed_title))
-                Spacer(Modifier.height(20.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    speeds.chunked(2).forEach { row ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            row.forEach { speed ->
-                                val selected = speed == currentSpeed
-                                DialogOption(
-                                    text = speedLabel(speed),
-                                    selected = selected,
-                                    onClick = { onSelect(speed) },
-                                )
-                            }
+            DialogTitle(stringResource(R.string.playback_speed_title))
+            Spacer(Modifier.height(18.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                speeds.chunked(2).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        row.forEach { speed ->
+                            val selected = speed == currentSpeed
+                            DialogOption(
+                                text = speedLabel(speed),
+                                selected = selected,
+                                onClick = { onSelect(speed) },
+                            )
                         }
                     }
                 }
-                DialogCloseButton(onDismiss)
             }
+            DialogCloseButton(onDismiss)
         }
     }
 }
@@ -550,71 +527,51 @@ internal fun SleepTimerDialog(
 ) {
     val options = listOf(15, 30, 45, 60)
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 460.dp),
-            shape = RoundedCornerShape(28.dp),
-            color = dialogSurfaceColor(),
-            tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
+    SonoraHostedGlassDialog(onDismiss = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 520.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(22.dp)
         ) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp)
-            ) {
-                DialogTitle(stringResource(R.string.sleep_timer_title))
-                if (remainingMs != null) {
-                    Text(
-                        stringResource(R.string.sleep_timer_stops_in, formatPlaybackTime(remainingMs)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp),
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    options.chunked(2).forEach { row ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            row.forEach { minutes ->
-                                DialogOption(
-                                    text = stringResource(R.string.sleep_timer_minutes, minutes),
-                                    onClick = { onSelect(minutes) },
-                                )
-                            }
+            DialogTitle(stringResource(R.string.sleep_timer_title))
+            if (remainingMs != null) {
+                Text(
+                    stringResource(R.string.sleep_timer_stops_in, formatPlaybackTime(remainingMs)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                options.chunked(2).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        row.forEach { minutes ->
+                            DialogOption(
+                                text = stringResource(R.string.sleep_timer_minutes, minutes),
+                                onClick = { onSelect(minutes) },
+                            )
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
-                        .clickable { onSelect(null) }
-                        .padding(vertical = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        stringResource(R.string.sleep_timer_cancel),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                DialogCloseButton(onDismiss)
             }
+            Spacer(Modifier.height(10.dp))
+            ConcentricPillButton(
+                onClick = { onSelect(null) },
+                variant = PillVariant.Neutral,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.sleep_timer_cancel))
+            }
+            DialogCloseButton(onDismiss)
         }
     }
 }
@@ -651,7 +608,7 @@ private fun RowScope.DialogOption(
 }
 
 @Composable
-private fun speedLabel(speed: Float): String = stringResource(
+internal fun speedLabel(speed: Float): String = stringResource(
     R.string.playback_speed_value,
     if (speed == 1f) "1" else speed.toString(),
 )
@@ -749,7 +706,13 @@ internal fun setAsRingtone(context: android.content.Context, song: Song) {
 }
 
 internal fun openEqualizer(context: android.content.Context) {
-    val intent = Intent(android.media.audiofx.AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
+    val intent = Intent(android.media.audiofx.AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
+        putExtra(android.media.audiofx.AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
+        putExtra(
+            android.media.audiofx.AudioEffect.EXTRA_CONTENT_TYPE,
+            android.media.audiofx.AudioEffect.CONTENT_TYPE_MUSIC,
+        )
+    }
     if (intent.resolveActivity(context.packageManager) != null) {
         context.startActivity(intent)
     } else {

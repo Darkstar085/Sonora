@@ -3,6 +3,7 @@ package com.sipun.sonora.navigation
 import android.app.Activity
 import android.net.Uri
 import android.view.WindowManager
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -32,7 +33,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.sipun.sonora.data.preferences.SonoraPreferences
 import com.sipun.sonora.player.PlayerController
+import com.sipun.sonora.ui.theme.GlassOverlayHost
 import com.sipun.sonora.ui.theme.LocalGlassBackdrop
+import com.sipun.sonora.ui.theme.LocalGlassOverlayHost
 import com.sipun.sonora.ui.theme.LocalModalSheetCount
 import com.sipun.sonora.ui.theme.SonoraBackdropBox
 import io.github.itshedimisawi.vitro.rememberGlassBackdrop
@@ -42,6 +45,7 @@ fun SonoraApp(
     onCheckForUpdates: () -> Unit = {},
     externalAudioUri: Uri? = null,
     onExternalAudioConsumed: () -> Unit = {},
+    overlayContent: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val navController = rememberNavController()
@@ -87,11 +91,14 @@ fun SonoraApp(
         onDispose { player.release() }
     }
 
+    val lyricsSwitchEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
     val backdrop = rememberGlassBackdrop()
     val modalSheetCount = remember { mutableIntStateOf(0) }
+    val overlayHost = remember { GlassOverlayHost() }
     CompositionLocalProvider(
         LocalGlassBackdrop provides backdrop,
         LocalModalSheetCount provides modalSheetCount,
+        LocalGlassOverlayHost provides overlayHost,
     ) {
     Box(modifier = Modifier.fillMaxSize()) {
         SonoraBackdropBox(backdrop = backdrop, modifier = Modifier.fillMaxSize()) {
@@ -101,7 +108,17 @@ fun SonoraApp(
             onCheckForUpdates = onCheckForUpdates,
             modifier = Modifier.fillMaxSize(),
             enterTransition = {
-                if (targetState.destination.route == SonoraRoute.NowPlaying.route) {
+                if (targetState.destination.route == SonoraRoute.Lyrics.route) {
+                    fadeIn(tween(260, easing = lyricsSwitchEasing)) +
+                        scaleIn(
+                            initialScale = 0.94f,
+                            animationSpec = tween(420, easing = lyricsSwitchEasing),
+                        ) +
+                        slideInVertically(
+                            initialOffsetY = { it / 16 },
+                            animationSpec = tween(420, easing = lyricsSwitchEasing),
+                        )
+                } else if (targetState.destination.route == SonoraRoute.NowPlaying.route) {
                     fadeIn(
                         animationSpec = spring(dampingRatio = 0.8f, stiffness = 380f),
                     ) + scaleIn(
@@ -126,7 +143,15 @@ fun SonoraApp(
                 }
             },
             exitTransition = {
-                if (initialState.destination.route == SonoraRoute.NowPlaying.route) {
+                if (initialState.destination.route == SonoraRoute.NowPlaying.route &&
+                    targetState.destination.route == SonoraRoute.Lyrics.route
+                ) {
+                    fadeOut(tween(260, easing = lyricsSwitchEasing)) +
+                        scaleOut(
+                            targetScale = 1.05f,
+                            animationSpec = tween(360, easing = lyricsSwitchEasing),
+                        )
+                } else if (initialState.destination.route == SonoraRoute.NowPlaying.route) {
                     fadeOut(
                         animationSpec = spring(dampingRatio = 0.8f, stiffness = 200f),
                     ) + scaleOut(
@@ -151,7 +176,15 @@ fun SonoraApp(
                 }
             },
             popEnterTransition = {
-                if (initialState.destination.route == SonoraRoute.NowPlaying.route) {
+                if (initialState.destination.route == SonoraRoute.Lyrics.route &&
+                    targetState.destination.route == SonoraRoute.NowPlaying.route
+                ) {
+                    fadeIn(tween(280, easing = lyricsSwitchEasing)) +
+                        scaleIn(
+                            initialScale = 1.05f,
+                            animationSpec = tween(360, easing = lyricsSwitchEasing),
+                        )
+                } else if (initialState.destination.route == SonoraRoute.NowPlaying.route) {
                     fadeIn(
                         animationSpec = tween(
                             durationMillis = 460,
@@ -167,7 +200,17 @@ fun SonoraApp(
                 }
             },
             popExitTransition = {
-                if (initialState.destination.route == SonoraRoute.NowPlaying.route) {
+                if (initialState.destination.route == SonoraRoute.Lyrics.route) {
+                    fadeOut(tween(240, easing = lyricsSwitchEasing)) +
+                        scaleOut(
+                            targetScale = 0.94f,
+                            animationSpec = tween(320, easing = lyricsSwitchEasing),
+                        ) +
+                        slideOutVertically(
+                            targetOffsetY = { it / 16 },
+                            animationSpec = tween(320, easing = lyricsSwitchEasing),
+                        )
+                } else if (initialState.destination.route == SonoraRoute.NowPlaying.route) {
                     fadeOut(
                         animationSpec = tween(
                             durationMillis = 460,
@@ -195,7 +238,15 @@ fun SonoraApp(
                 }
             },
             predictivePopEnterTransition = { _ ->
-                if (initialState.destination.route == SonoraRoute.NowPlaying.route) {
+                if (initialState.destination.route == SonoraRoute.Lyrics.route &&
+                    targetState.destination.route == SonoraRoute.NowPlaying.route
+                ) {
+                    fadeIn(tween(280, easing = lyricsSwitchEasing)) +
+                        scaleIn(
+                            initialScale = 1.05f,
+                            animationSpec = tween(360, easing = lyricsSwitchEasing),
+                        )
+                } else if (initialState.destination.route == SonoraRoute.NowPlaying.route) {
                     fadeIn(
                         animationSpec = tween(
                             durationMillis = 460,
@@ -211,7 +262,17 @@ fun SonoraApp(
                 }
             },
             predictivePopExitTransition = { _ ->
-                if (initialState.destination.route == SonoraRoute.NowPlaying.route) {
+                if (initialState.destination.route == SonoraRoute.Lyrics.route) {
+                    fadeOut(tween(240, easing = lyricsSwitchEasing)) +
+                        scaleOut(
+                            targetScale = 0.94f,
+                            animationSpec = tween(320, easing = lyricsSwitchEasing),
+                        ) +
+                        slideOutVertically(
+                            targetOffsetY = { it / 16 },
+                            animationSpec = tween(320, easing = lyricsSwitchEasing),
+                        )
+                } else if (initialState.destination.route == SonoraRoute.NowPlaying.route) {
                     fadeOut(
                         animationSpec = tween(
                             durationMillis = 460,
@@ -249,6 +310,9 @@ fun SonoraApp(
                 navController.navigate(SonoraRoute.NowPlaying.route) { launchSingleTop = true }
             },
         )
+
+        overlayHost.content?.invoke()
+        overlayContent()
     }
     }
 }

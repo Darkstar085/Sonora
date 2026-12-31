@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
@@ -52,11 +53,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.airbnb.lottie.compose.LottieAnimation
 import com.sipun.sonora.R
 import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.accentGradientTint
+import com.sipun.sonora.ui.theme.isDarkUi
 
 @Composable
 internal fun FavoriteQuickAction(
@@ -111,6 +114,12 @@ internal fun ExpressiveSeekBar(
     onSeek: (Long) -> Unit,
 ) {
     var dragFraction by remember { mutableStateOf<Float?>(null) }
+    var isPressed by remember { mutableStateOf(false) }
+    val thumbLift by animateFloatAsState(
+        targetValue = if (isPressed || dragFraction != null) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 420f),
+        label = "seek_thumb_lift",
+    )
     val progress = dragFraction ?: if (durationMs > 0) {
         (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -144,7 +153,7 @@ internal fun ExpressiveSeekBar(
     } else {
         MaterialTheme.colorScheme.onSurface
     }
-    val track = MaterialTheme.colorScheme.surfaceVariant
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
 
     Column(Modifier.fillMaxWidth()) {
         Box(
@@ -153,10 +162,17 @@ internal fun ExpressiveSeekBar(
                 .height(34.dp)
                 .pointerInput(enabled, durationMs) {
                     if (!enabled) return@pointerInput
-                    detectTapGestures { offset ->
-                        val fraction = (offset.x / size.width).coerceIn(0f, 1f)
-                        onSeek((fraction * durationMs).toLong())
-                    }
+                    detectTapGestures(
+                        onPress = {
+                            isPressed = true
+                            tryAwaitRelease()
+                            isPressed = false
+                        },
+                        onTap = { offset ->
+                            val fraction = (offset.x / size.width).coerceIn(0f, 1f)
+                            onSeek((fraction * durationMs).toLong())
+                        },
+                    )
                 }
                 .pointerInput(enabled, durationMs) {
                     if (!enabled) return@pointerInput
@@ -220,13 +236,22 @@ internal fun ExpressiveSeekBar(
                     )
                 }
 
+                val thumbHalfH = (9.dp + 5.dp * thumbLift).toPx()
+                val thumbStroke = (3.dp + 1.8.dp * thumbLift).toPx()
+                if (thumbLift > 0.02f) {
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.22f * thumbLift),
+                        radius = (14.dp * thumbLift).toPx(),
+                        center = androidx.compose.ui.geometry.Offset(thumbX, centerY),
+                    )
+                }
                 drawLine(
                     brush = if (isPlaying) accentBrush else androidx.compose.ui.graphics.SolidColor(
                         primary
                     ),
-                    start = androidx.compose.ui.geometry.Offset(thumbX, centerY - 9.dp.toPx()),
-                    end = androidx.compose.ui.geometry.Offset(thumbX, centerY + 9.dp.toPx()),
-                    strokeWidth = 3.dp.toPx(),
+                    start = androidx.compose.ui.geometry.Offset(thumbX, centerY - thumbHalfH),
+                    end = androidx.compose.ui.geometry.Offset(thumbX, centerY + thumbHalfH),
+                    strokeWidth = thumbStroke,
                     cap = androidx.compose.ui.graphics.StrokeCap.Round,
                 )
             }
@@ -310,29 +335,41 @@ internal fun audioFormatLabel(context: android.content.Context, mimeType: String
     }
 
 @Composable
-internal fun AudioInfoPill(info: AudioInfo, modifier: Modifier = Modifier) {
+internal fun AudioInfoPill(
+    info: AudioInfo,
+    modifier: Modifier = Modifier,
+    overGlass: Boolean = false,
+) {
+    val isDark = isDarkUi()
+    val containerColor = when {
+        overGlass && isDark -> Color.Black.copy(alpha = 0.26f)
+        overGlass -> Color.White.copy(alpha = 0.48f)
+        isDark -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f)
+    }
+    val borderColor = when {
+        overGlass && isDark -> Color.White.copy(alpha = 0.18f)
+        overGlass -> Color.White.copy(alpha = 0.58f)
+        isDark -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+    }
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        shape = CircleShape,
+        color = containerColor,
         tonalElevation = 0.dp,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-        ),
+        border = androidx.compose.foundation.BorderStroke(0.85.dp, borderColor),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AudioInfoItem(Icons.Default.MusicNote, info.bitrate)
+            AudioInfoItem(Icons.Default.MusicNote, info.bitrate, Modifier.weight(1f, fill = false))
             AudioInfoDivider()
-            AudioInfoItem(Icons.Default.Description, info.format)
+            AudioInfoItem(Icons.Default.Description, info.format, Modifier.weight(1f, fill = false))
             AudioInfoDivider()
-            AudioInfoItem(Icons.Default.GraphicEq, info.sampleRate)
+            AudioInfoItem(Icons.Default.GraphicEq, info.sampleRate, Modifier.weight(1f, fill = false))
         }
     }
 }
@@ -341,18 +378,18 @@ internal fun AudioInfoPill(info: AudioInfo, modifier: Modifier = Modifier) {
 internal fun AudioInfoItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     value: String,
+    modifier: Modifier = Modifier,
 ) {
     Row(
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            modifier = Modifier
-                .size(16.dp)
-                .accentGradientTint(),
-            tint = Color.White,
+            modifier = Modifier.size(15.dp),
+            tint = MaterialTheme.colorScheme.primary,
         )
         Text(
             text = value,
@@ -360,6 +397,8 @@ internal fun AudioInfoItem(
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -369,7 +408,9 @@ internal fun AudioInfoDivider() {
     Box(
         modifier = Modifier
             .width(1.dp)
-            .height(18.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+            .height(14.dp)
+            .background(
+                MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDarkUi()) 0.16f else 0.14f),
+            ),
     )
 }
