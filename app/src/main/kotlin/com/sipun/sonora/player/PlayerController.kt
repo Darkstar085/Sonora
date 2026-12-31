@@ -195,28 +195,27 @@ class PlayerController(context: Context) {
 
     fun playNext(song: Song) {
         controller?.let { mediaController ->
+            val wasEmpty = mediaController.mediaItemCount == 0
             val item = toMediaItem(song)
-            val insertIndex = (mediaController.currentMediaItemIndex + 1).coerceAtLeast(0)
+            val insertIndex = if (wasEmpty) 0 else (mediaController.currentMediaItemIndex + 1).coerceAtLeast(0)
             mediaController.addMediaItem(insertIndex, item)
-            val currentQueue = _state.value.queue.toMutableList()
-            if (currentQueue.isNotEmpty()) {
-                currentQueue.add(insertIndex.coerceAtMost(currentQueue.size), song)
-                updateState(currentQueue)
-            } else {
-                updateState()
+            if (wasEmpty && mediaController.playbackState == Player.STATE_IDLE) {
+                mediaController.prepare()
             }
+            val currentQueue = _state.value.queue.toMutableList()
+            currentQueue.add(insertIndex.coerceAtMost(currentQueue.size), song)
+            updateState(currentQueue)
         }
     }
 
     fun addToQueue(song: Song) {
         controller?.let { mediaController ->
+            val wasEmpty = mediaController.mediaItemCount == 0
             mediaController.addMediaItem(toMediaItem(song))
-            val currentQueue = _state.value.queue
-            if (currentQueue.isNotEmpty()) {
-                updateState(currentQueue + song)
-            } else {
-                updateState()
+            if (wasEmpty && mediaController.playbackState == Player.STATE_IDLE) {
+                mediaController.prepare()
             }
+            updateState(_state.value.queue + song)
         }
     }
 
@@ -248,6 +247,8 @@ class PlayerController(context: Context) {
         val mediaController = controller ?: return
         mediaController.clearMediaItems()
         mediaController.stop()
+        preferences.clearLastPlayed()
+        lastPersistedKey = null
         _state.value = _state.value.copy(
             currentSong = null,
             artworkData = null,
@@ -267,6 +268,9 @@ class PlayerController(context: Context) {
             if (mediaController.isPlaying) {
                 mediaController.pause()
             } else if (mediaController.currentMediaItem != null) {
+                if (mediaController.playbackState == Player.STATE_IDLE) {
+                    mediaController.prepare()
+                }
                 mediaController.play()
             } else {
                 preferences.lastPlayed()?.let { song ->
@@ -557,9 +561,13 @@ class PlayerController(context: Context) {
         val mediaController = controller ?: return
         val currentItem = mediaController.currentMediaItem
         val resolvedQueue = queue ?: _state.value.queue
-        val currentSong = resolvedQueue.firstOrNull { it.id.toString() == currentItem?.mediaId }
-            ?: currentItem?.toSong()
-            ?: _state.value.currentSong
+        val currentSong = if (currentItem == null && resolvedQueue.isEmpty()) {
+            null
+        } else {
+            resolvedQueue.firstOrNull { it.id.toString() == currentItem?.mediaId }
+                ?: currentItem?.toSong()
+                ?: _state.value.currentSong
+        }
 
         val isPlaying = mediaController.isPlaying
         val position = mediaController.currentPosition.coerceAtLeast(0L)

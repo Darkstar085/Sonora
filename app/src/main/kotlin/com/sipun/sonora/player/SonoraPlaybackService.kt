@@ -130,6 +130,8 @@ class SonoraPlaybackService : MediaSessionService() {
         transitionHandler.removeCallbacks(transitionRunnable)
         transitionHandler.removeCallbacks(nonGaplessResumeRunnable)
         cancelCrossfade()
+        preferences.setIsPlaying(false)
+        com.sipun.sonora.widget.SonoraWidgetProvider.updateAllWidgets(this)
         mediaSession?.release()
         mediaSession = null
         releasePlayer(activePlayer)
@@ -277,7 +279,7 @@ class SonoraPlaybackService : MediaSessionService() {
         val duration = active.duration
         if (duration == C.TIME_UNSET || duration <= 0L) return
 
-        val remaining = duration - active.currentPosition
+        val remaining = ((duration - active.currentPosition) / active.playbackParameters.speed.coerceAtLeast(0.25f)).toLong()
         val prepareThreshold = crossfadeMs + PREPARE_BUFFER_MS
         if (remaining !in 0..prepareThreshold || !active.hasNextMediaItem()) return
 
@@ -324,7 +326,7 @@ class SonoraPlaybackService : MediaSessionService() {
             cancelCrossfade()
             return
         }
-        val remaining = duration - active.currentPosition
+        val remaining = ((duration - active.currentPosition) / active.playbackParameters.speed.coerceAtLeast(0.25f)).toLong()
         if (crossfadeStartElapsedMs == 0L) {
             if (remaining <= crossfadeDurationMs) {
                 next.play()
