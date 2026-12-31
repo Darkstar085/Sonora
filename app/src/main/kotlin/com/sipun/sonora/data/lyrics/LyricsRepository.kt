@@ -27,7 +27,7 @@ internal class LyricsRepository(context: Context) {
     private val refreshingKeys = ConcurrentHashMap.newKeySet<String>()
 
     suspend fun get(song: Song, forceRefresh: Boolean = false): Lyrics? = withContext(Dispatchers.IO) {
-        val sidecar = readSidecarLyrics(song.uri)
+        val sidecar = readSidecarLyrics(song.uri, song.title)
         if (sidecar != null && sidecar.lines.isNotEmpty()) return@withContext sidecar
 
         val embedded = readEmbeddedLyrics(song.uri)
@@ -43,10 +43,9 @@ internal class LyricsRepository(context: Context) {
                 }
                 return@withContext cached
             }
-        }
-
-        if (embedded != null && embedded.lines.isNotEmpty()) {
-            return@withContext embedded
+            if (embedded != null && embedded.lines.isNotEmpty()) {
+                return@withContext embedded
+            }
         }
 
         val online = try {
@@ -57,6 +56,7 @@ internal class LyricsRepository(context: Context) {
             null
         }
         if (online != null) return@withContext online
+        if (embedded != null && embedded.lines.isNotEmpty()) return@withContext embedded
         null
     }
 
@@ -65,7 +65,7 @@ internal class LyricsRepository(context: Context) {
     }
 
     private fun cacheKey(song: Song): String =
-        "lrclib-v2|" + listOf(song.title, song.artist, song.album)
+        "lrclib-v3|" + listOf(song.title, song.artist, song.album, (song.durationMs / 1_000L).toString())
             .joinToString("|") { it.trim().lowercase(Locale.ROOT) }
 
     private fun refreshInBackground(key: String, song: Song) {
@@ -83,7 +83,7 @@ internal class LyricsRepository(context: Context) {
     }
 
     private suspend fun fetchAndCache(key: String, song: Song): Lyrics? {
-        val result = client.fetch(song.title, song.artist, song.album)
+        val result = client.fetch(song.title, song.artist, song.album, song.durationMs)
         if (result != null && result.lines.isNotEmpty()) {
             cache.put(key, result)
             return result
@@ -91,17 +91,23 @@ internal class LyricsRepository(context: Context) {
         return null
     }
 
-    private fun readSidecarLyrics(uriString: String): Lyrics? {
+    private fun readSidecarLyrics(uriString: String, title: String = ""): Lyrics? {
         val uri = runCatching { uriString.toUri() }.getOrNull() ?: return null
-        val sidecarText = when (uri.scheme) {
-            "file" -> {
-                val audioFile =
-                    runCatching { File(uri.path ?: return null) }.getOrNull() ?: return null
-                File(audioFile.parentFile, audioFile.nameWithoutExtension + ".lrc")
+        val directAudioPath = resolveDirectPath(uri)
+        val directText = directAudioPath?.let { path ->
+            val audioFile = File(path)
+            val parent = audioFile.parentFile ?: return@let null
+            val candidates = listOfNotNull(
+                audioFile.nameWithoutExtension.takeIf { it.isNotBlank() }?.let { "$it.lrc" },
+                title.trim().takeIf { it.isNotBlank() }?.let { "$it.lrc" },
+            ).distinct()
+            candidates.firstNotNullOfOrNull { name ->
+                File(parent, name)
                     .takeIf { it.isFile && it.canRead() }
                     ?.let { file -> runCatching { file.readText() }.getOrNull() }
             }
-
+        }
+        val sidecarText = directText ?: when (uri.scheme) {
             "content" -> {
                 val resolver = appContext.contentResolver
                 val metadata = runCatching {
@@ -122,33 +128,39 @@ internal class LyricsRepository(context: Context) {
                         }
                     }
                 }.getOrNull() ?: return null
-                val lrcName = metadata.first.substringBeforeLast('.', metadata.first) + ".lrc"
-                val selection = if (metadata.second.isNullOrBlank()) {
-                    "${MediaStore.MediaColumns.DISPLAY_NAME} = ?"
-                } else {
-                    "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
-                }
-                val args = if (metadata.second.isNullOrBlank()) arrayOf(lrcName)
-                else arrayOf(lrcName, metadata.second)
-                runCatching {
-                    resolver.query(
-                        MediaStore.Files.getContentUri("external"),
-                        arrayOf(MediaStore.MediaColumns._ID),
-                        selection,
-                        args,
-                        null,
-                    )?.use { cursor ->
-                        if (!cursor.moveToFirst()) null else {
-                            val id = cursor.getLong(0)
-                            val lrcUri = Uri.withAppendedPath(
-                                MediaStore.Files.getContentUri("external"),
-                                id.toString(),
-                            )
-                            resolver.openInputStream(lrcUri)?.bufferedReader()
-                                ?.use { it.readText() }
-                        }
+                val candidates = listOfNotNull(
+                    metadata.first.substringBeforeLast('.', metadata.first)
+                        .takeIf { it.isNotBlank() }?.let { "$it.lrc" },
+                    title.trim().takeIf { it.isNotBlank() }?.let { "$it.lrc" },
+                ).distinct()
+                candidates.firstNotNullOfOrNull { lrcName ->
+                    val selection = if (metadata.second.isNullOrBlank()) {
+                        "${MediaStore.MediaColumns.DISPLAY_NAME} = ?"
+                    } else {
+                        "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
                     }
-                }.getOrNull()
+                    val args = if (metadata.second.isNullOrBlank()) arrayOf(lrcName)
+                    else arrayOf(lrcName, metadata.second)
+                    runCatching {
+                        resolver.query(
+                            MediaStore.Files.getContentUri("external"),
+                            arrayOf(MediaStore.MediaColumns._ID),
+                            selection,
+                            args,
+                            null,
+                        )?.use { cursor ->
+                            if (!cursor.moveToFirst()) null else {
+                                val id = cursor.getLong(0)
+                                val lrcUri = Uri.withAppendedPath(
+                                    MediaStore.Files.getContentUri("external"),
+                                    id.toString(),
+                                )
+                                resolver.openInputStream(lrcUri)?.bufferedReader()
+                                    ?.use { it.readText() }
+                            }
+                        }
+                    }.getOrNull()
+                }
             }
 
             else -> null

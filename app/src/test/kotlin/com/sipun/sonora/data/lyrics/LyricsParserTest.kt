@@ -112,4 +112,55 @@ class LyricsParserTest {
         assertTrue(lyrics.lines.isEmpty())
         assertFalse(lyrics.synced)
     }
+
+    @Test
+    fun preservesEnhancedWordTimestampsAndAppliesOffset() {
+        val lyrics = LyricsParser.parse(
+            "[offset:+100]\n<00:01.00>Hello <00:01.40>warm <00:02.00>world"
+        )
+        val line = lyrics.lines.single()
+        assertEquals(3, line.words.size)
+        assertEquals(1_100L, line.words[0].startMs)
+        assertEquals(1_500L, line.words[0].endMs)
+        assertEquals(1_500L, line.words[1].startMs)
+        assertEquals(2_100L, line.words[1].endMs)
+        assertEquals(2_100L, line.words[2].startMs)
+        assertEquals(null, line.words[2].endMs)
+    }
+
+    @Test
+    fun resolvesEstimatedWordSpansAndComputesSweepPositions() {
+        val line = LyricsLine("One two three", startMs = 1_000L)
+        val spans = line.resolveWordSpans(nextLineStartMs = 4_000L)
+        assertEquals(3, spans.size)
+        assertEquals(0..2, spans[0].startChar..spans[0].endChar)
+        assertEquals(4..6, spans[1].startChar..spans[1].endChar)
+        assertEquals(8..12, spans[2].startChar..spans[2].endChar)
+        assertTrue(spans.first().startMs == 1_000L)
+        assertTrue(spans.last().endMs <= 4_000L)
+
+        assertEquals(null, wordSweepAt(spans, 500L))
+        val midFirst = wordSweepAt(spans, (spans[0].startMs + spans[0].endMs) / 2)
+        assertEquals(spans[0].startChar, midFirst!!.activeStartChar)
+        assertTrue(midFirst.wordFraction in 0.4f..0.6f)
+        val done = wordSweepAt(spans, 5_000L)
+        assertEquals(spans.last().endChar, done!!.activeEndChar)
+        assertEquals(1f, done.wordFraction)
+    }
+
+    @Test
+    fun resolvesExactWordSpansAndHoldsDuringGaps() {
+        val line = LyricsLine(
+            text = "Hi there",
+            startMs = 1_000L,
+            words = listOf(
+                LyricsWord("Hi", 1_000L, 1_300L),
+                LyricsWord("there", 1_800L, 2_200L),
+            ),
+        )
+        val spans = line.resolveWordSpans(nextLineStartMs = 4_000L)
+        val gapSweep = wordSweepAt(spans, 1_500L)
+        assertEquals(spans[0].startChar, gapSweep!!.activeStartChar)
+        assertEquals(1f, gapSweep.wordFraction)
+    }
 }

@@ -49,4 +49,32 @@ class LyricsCacheTest {
         dir.listFiles()?.forEach { it.writeText("{not valid json") }
         assertNull(cache.get(key))
     }
+
+    @Test
+    fun roundTripsWordTimingsAndReadsLegacyJsonWithoutWords() {
+        val dir = tempFolder.newFolder("lyrics_words")
+        val cache = LyricsCache(dir)
+        val key = "word|song"
+        val lyrics = Lyrics(
+            lines = listOf(
+                LyricsLine(
+                    text = "Hello world",
+                    startMs = 1_000L,
+                    words = listOf(
+                        LyricsWord("Hello", 1_000L, 1_400L),
+                        LyricsWord("world", 1_400L, 1_900L),
+                    ),
+                ),
+            ),
+            synced = true,
+        )
+        cache.put(key, lyrics)
+        assertEquals(lyrics, cache.get(key))
+
+        val legacyFile = dir.listFiles()!!.single()
+        legacyFile.writeText("""{"lines":[{"text":"Old line","startMs":2000}],"synced":true}""")
+        val legacy = cache.get(key)!!
+        assertEquals("Old line", legacy.lines.single().text)
+        assertTrue(legacy.lines.single().words.isEmpty())
+    }
 }

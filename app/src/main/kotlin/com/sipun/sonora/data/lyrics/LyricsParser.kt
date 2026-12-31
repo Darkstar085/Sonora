@@ -26,6 +26,12 @@ internal object LyricsParser {
             .map { line ->
                 line.copy(
                     startMs = line.startMs?.let { (it + offsetMs).coerceAtLeast(0L) },
+                    words = line.words.map { word ->
+                        word.copy(
+                            startMs = (word.startMs + offsetMs).coerceAtLeast(0L),
+                            endMs = word.endMs?.let { (it + offsetMs).coerceAtLeast(0L) },
+                        )
+                    },
                 )
             }
             .toList()
@@ -81,25 +87,45 @@ internal object LyricsParser {
             var currentText = StringBuilder()
             var currentStart: Long? = null
             var previousStart: Long? = null
+            val currentWords = mutableListOf<LyricsWord>()
+
+            fun flushGroup() {
+                if (currentText.isEmpty()) return
+                val timedWords = currentWords.mapIndexed { idx, word ->
+                    val nextStart = currentWords.getOrNull(idx + 1)?.startMs
+                    if (nextStart != null && nextStart > word.startMs) {
+                        word.copy(endMs = nextStart)
+                    } else {
+                        word
+                    }
+                }
+                grouped += LyricsLine(
+                    text = currentText.toString().trim(),
+                    startMs = currentStart,
+                    words = timedWords,
+                )
+                currentText = StringBuilder()
+                currentStart = null
+                currentWords.clear()
+            }
+
             for (segment in segments) {
                 val start = segment.startMs
                 val gap = if (start != null && previousStart != null) start - previousStart else 0L
                 val shouldBreak = currentText.isNotEmpty() &&
                         (gap > WORD_GAP_LINE_BREAK_MS || sentenceEnding.containsMatchIn(currentText.toString()))
-                if (shouldBreak) {
-                    grouped += LyricsLine(currentText.toString().trim(), currentStart)
-                    currentText = StringBuilder()
-                    currentStart = null
-                }
+                if (shouldBreak) flushGroup()
                 if (currentText.isNotEmpty()) currentText.append(' ')
                 if (currentStart == null) currentStart = start
                 currentText.append(segment.text)
+                if (start != null) {
+                    segment.text.split(Regex("\\s+")).filter(String::isNotBlank).forEach { token ->
+                        currentWords += LyricsWord(text = token, startMs = start)
+                    }
+                }
                 previousStart = start
             }
-            if (currentText.isNotEmpty()) grouped += LyricsLine(
-                currentText.toString().trim(),
-                currentStart
-            )
+            flushGroup()
             return grouped.asSequence()
         }
 

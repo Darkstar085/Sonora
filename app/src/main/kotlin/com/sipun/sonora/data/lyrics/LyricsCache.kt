@@ -9,7 +9,18 @@ import java.security.MessageDigest
 private data class CachedLyrics(val lines: List<CachedLine>, val synced: Boolean)
 
 @Serializable
-private data class CachedLine(val text: String, val startMs: Long? = null)
+private data class CachedWord(
+    val text: String,
+    val startMs: Long,
+    val endMs: Long? = null,
+)
+
+@Serializable
+private data class CachedLine(
+    val text: String,
+    val startMs: Long? = null,
+    val words: List<CachedWord> = emptyList(),
+)
 
 internal class LyricsCache(private val directory: File) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -18,7 +29,16 @@ internal class LyricsCache(private val directory: File) {
         val file = File(directory, sha256(key) + ".json")
         if (!file.isFile) return null
         json.decodeFromString<CachedLyrics>(file.readText()).let {
-            Lyrics(it.lines.map { line -> LyricsLine(line.text, line.startMs) }, it.synced)
+            Lyrics(
+                lines = it.lines.map { line ->
+                    LyricsLine(
+                        text = line.text,
+                        startMs = line.startMs,
+                        words = line.words.map { w -> LyricsWord(w.text, w.startMs, w.endMs) },
+                    )
+                },
+                synced = it.synced,
+            )
         }
     }.getOrNull()
 
@@ -34,7 +54,14 @@ internal class LyricsCache(private val directory: File) {
             file.writeText(
                 json.encodeToString(
                     CachedLyrics(
-                        lyrics.lines.map { CachedLine(it.text, it.startMs) }, lyrics.synced
+                        lyrics.lines.map {
+                            CachedLine(
+                                text = it.text,
+                                startMs = it.startMs,
+                                words = it.words.map { w -> CachedWord(w.text, w.startMs, w.endMs) },
+                            )
+                        },
+                        lyrics.synced,
                     )
                 )
             )

@@ -8,97 +8,142 @@ import java.net.URLEncoder
 import java.text.Normalizer
 import java.util.Locale
 
-internal class LrcLibClient {
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+internal class LrcLibClient(
+    private val httpGet: (String) -> String? = ::defaultHttpGet,
+) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun fetch(title: String, artist: String, album: String): Lyrics? {
-        val exactUrl = "https://lrclib.net/api/get?track_name=" + enc(title) +
-                "&artist_name=" + enc(artist) + "&album_name=" + enc(album)
-        var best = runCatching { requestExact(exactUrl) }.getOrNull()
-            ?.takeIf { !it.instrumental && it.hasLyrics() }
-        var bestScore = best?.let {
-            it.matchScore(title, artist, album) + it.preferenceScore()
-        } ?: Int.MIN_VALUE
-
+    suspend fun fetch(
+        title: String,
+        artist: String,
+        album: String,
+        durationMs: Long = 0L,
+    ): Lyrics? {
+        val cleanArtist = sanitizeMeta(artist)
+        val cleanAlbum = sanitizeAlbum(album)
+        val durationSec = (durationMs / 1000.0).roundToInt().takeIf { it > 0 }
         val titles = titleVariants(title)
-        val artists = artistVariants(artist)
-        val urls = linkedSetOf<String>()
-        titles.firstOrNull()?.let { primaryTitle ->
-            artists.firstOrNull()?.let { primaryArtist ->
-                urls += searchUrl(primaryTitle, primaryArtist)
+        val artists = artistVariants(cleanArtist)
+
+        var best: Response? = null
+        var bestScore = Int.MIN_VALUE
+
+        fun consider(candidate: Response) {
+            if (candidate.instrumental || !candidate.hasLyrics()) return
+            val match = candidate.matchScore(title, cleanArtist, cleanAlbum, durationSec)
+            if (match < MIN_MATCH_SCORE) return
+            val total = match + candidate.preferenceScore()
+            if (total > bestScore) {
+                best = candidate
+                bestScore = total
             }
+        }
+
+        if (title.isNotBlank()) {
+            val exactParams = buildList {
+                add("track_name=" + enc(title.trim()))
+                if (cleanArtist.isNotBlank()) add("artist_name=" + enc(cleanArtist))
+                if (cleanAlbum.isNotBlank()) add("album_name=" + enc(cleanAlbum))
+                if (durationSec != null) add("duration=$durationSec")
+            }.joinToString("&")
+            requestExact("https://lrclib.net/api/get?$exactParams")?.let(::consider)
+
+            if (best.isExactSyncedMatch(durationSec)) {
+                return best?.toLyrics()
+            }
+        }
+
+        val urls = linkedSetOf<String>()
+        val primaryTitle = titles.firstOrNull()
+        val cleanedTitle = titles.getOrNull(1) ?: primaryTitle
+        val primaryArtist = artists.firstOrNull()
+
+        if (primaryTitle != null && primaryArtist != null) {
+            urls += searchUrl(primaryTitle, primaryArtist)
+            urls += freeSearchUrl("$cleanedTitle $primaryArtist")
+        }
+        if (cleanedTitle != null && cleanedTitle != primaryTitle && primaryArtist != null) {
+            urls += searchUrl(cleanedTitle, primaryArtist)
+        }
+        if (primaryTitle != null) {
             urls += searchUrl(primaryTitle, null)
         }
-        titles.forEach { candidateTitle ->
-            artists.take(3).forEach { candidateArtist ->
-                urls += searchUrl(candidateTitle, candidateArtist)
-            }
+        if (cleanedTitle != null && cleanedTitle != primaryTitle) {
+            urls += searchUrl(cleanedTitle, null)
         }
-        titles.forEach { candidateTitle -> urls += searchUrl(candidateTitle, null) }
+        titles.forEach { t ->
+            artists.take(3).forEach { a -> urls += searchUrl(t, a) }
+        }
 
         for (url in urls.take(MAX_SEARCHES)) {
-            val responses = runCatching { requestSearchResults(url) }.getOrNull() ?: continue
-            val candidate = responses
-                .asSequence()
-                .filter { !it.instrumental && it.hasLyrics() }
-                .map { response -> response to response.matchScore(title, artist, album) }
-                .filter { (_, score) -> score >= MIN_MATCH_SCORE }
-                .map { (response, score) ->
-                    response to (score + response.preferenceScore())
-                }
-                .maxByOrNull { it.second }
-                ?: continue
-            if (candidate.second > bestScore) {
-                best = candidate.first
-                bestScore = candidate.second
-            }
+            requestSearchResults(url).forEach(::consider)
+            if (best.isExactSyncedMatch(durationSec)) break
         }
         return best?.toLyrics()
     }
 
-    private fun requestExact(url: String): Response? {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = CONNECT_TIMEOUT_MS
-        connection.readTimeout = READ_TIMEOUT_MS
-        return try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
-            json.decodeFromString<Response>(
-                connection.inputStream.bufferedReader().use { it.readText() },
-            )
-        } finally {
-            connection.disconnect()
-        }
+    private fun Response?.isExactSyncedMatch(durationSec: Int?): Boolean {
+        if (this == null || syncedLyrics.isNullOrBlank()) return false
+        if (durationSec == null) return false
+        val candidateDur = duration ?: return false
+        return abs(candidateDur - durationSec) <= EXACT_DURATION_TOLERANCE_SEC
     }
 
-    private fun requestSearchResults(url: String): List<Response> {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = CONNECT_TIMEOUT_MS
-        connection.readTimeout = READ_TIMEOUT_MS
-        return try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) return emptyList()
-            json.decodeFromString<List<Response>>(
-                connection.inputStream.bufferedReader().use { it.readText() },
-            )
-        } finally {
-            connection.disconnect()
-        }
-    }
+    private fun requestExact(url: String): Response? = runCatching {
+        val body = httpGet(url) ?: return null
+        json.decodeFromString<Response>(body)
+    }.getOrNull()
+
+    private fun requestSearchResults(url: String): List<Response> = runCatching {
+        val body = httpGet(url) ?: return emptyList()
+        json.decodeFromString<List<Response>>(body)
+    }.getOrDefault(emptyList())
 
     private fun searchUrl(title: String, artist: String?): String =
         "https://lrclib.net/api/search?track_name=" + enc(title) +
                 (artist?.takeIf { it.isNotBlank() }?.let { "&artist_name=" + enc(it) } ?: "")
 
-    private fun titleVariants(value: String): List<String> {
-        val cleaned = value
+    private fun freeSearchUrl(query: String): String =
+        "https://lrclib.net/api/search?q=" + enc(query.trim())
+
+    private fun sanitizeMeta(value: String): String {
+        val trimmed = value.trim()
+        if (trimmed.isBlank()) return ""
+        val lower = trimmed.lowercase(Locale.ROOT)
+        if (lower in UNKNOWN_META_VALUES) return ""
+        return trimmed
+    }
+
+    private fun sanitizeAlbum(value: String): String {
+        val cleaned = sanitizeMeta(value)
+        if (cleaned.lowercase(Locale.ROOT) in GENERIC_ALBUM_NAMES) return ""
+        return cleaned
+    }
+
+    internal fun titleVariants(value: String): List<String> {
+        val original = value.trim()
+        val cleaned = original
+            .replace(Regex("""^\d{1,3}\s*[.\-_]\s+"""), "")
+            .replace(Regex("""\s*\|.*$"""), "")
             .replace(
-                Regex("""\s*\((?i:from\s+["']?.*|remaster(?:ed)?[^)]*|official[^)]*)\)\s*"""),
+                Regex("""\s*\((?i:(?:from|feat\.?|ft\.?|remaster(?:ed)?|official|slowed|reverb|lofi|live|radio\s+edit|lyrical|acoustic|video|full\s+video|audio|original\s+motion\s+picture|bonus\s+track|deluxe)[^)]*)\)\s*"""),
                 " ",
             )
-            .replace(Regex("""\s*\[(?i:remaster(?:ed)?[^]]*|official[^]]*)\]\s*"""), " ")
-            .replace(Regex("""\s+-\s+(?i:remaster(?:ed)?|official audio|lyrics video).*$"""), " ")
+            .replace(
+                Regex("""\s*\[(?i:(?:from|feat\.?|ft\.?|remaster(?:ed)?|official|slowed|reverb|lofi|live|radio\s+edit|lyrical|acoustic|video|full\s+video|audio|bonus\s+track|deluxe)[^]]*)\]\s*"""),
+                " ",
+            )
+            .replace(
+                Regex("""\s+-\s+(?i:(?:remaster(?:ed)?|official\s+audio|lyrics?\s+video|video\s+song|full\s+song|single|bonus\s+track|radio\s+edit|from\s+).*)$"""),
+                " ",
+            )
+            .replace(Regex("""\s+(?i:feat\.?|ft\.?)\s+.*$"""), "")
             .replace(Regex("""\s+"""), " ")
             .trim()
-        return listOf(value.trim(), cleaned)
+        return listOf(original, cleaned)
             .filter { it.isNotBlank() }
             .distinctBy { it.normalized() }
     }
@@ -172,7 +217,12 @@ internal class LrcLibClient {
         return tokens.intersect(HindiWords).size >= 2
     }
 
-    private fun Response.matchScore(title: String, artist: String, album: String): Int {
+    private fun Response.matchScore(
+        title: String,
+        artist: String,
+        album: String,
+        durationSec: Int?,
+    ): Int {
         val wantedTitles =
             titleVariants(title).map { it.normalized() }.filter(String::isNotBlank).toSet()
         val candidateTitle = trackName.normalized()
@@ -202,13 +252,23 @@ internal class LrcLibClient {
         if (wantedArtist.isNotBlank() && candidateArtist.isNotBlank()) {
             if (candidateArtist == wantedArtist) score += 6
             else {
-                val wantedTokens = wantedArtist.split(' ').filter(String::isNotBlank).toSet()
-                val candidateTokens = candidateArtist.split(' ').filter(String::isNotBlank).toSet()
-                val overlap = wantedTokens.intersect(candidateTokens).size
+                val wantedArtistTokens = wantedArtist.split(' ').filter(String::isNotBlank).toSet()
+                val candidateArtistTokens = candidateArtist.split(' ').filter(String::isNotBlank).toSet()
+                val overlap = wantedArtistTokens.intersect(candidateArtistTokens).size
                 if (overlap > 0) score += minOf(4, overlap * 2)
             }
         }
         if (wantedAlbum.isNotBlank() && candidateAlbum == wantedAlbum) score += 2
+        if (durationSec != null && duration != null) {
+            val diff = abs(duration - durationSec)
+            score += when {
+                diff <= 2.0 -> 8
+                diff <= 5.0 -> 4
+                diff <= 10.0 -> 1
+                diff > 25.0 -> -6
+                else -> 0
+            }
+        }
         return score
     }
 
@@ -223,10 +283,27 @@ internal class LrcLibClient {
     private fun enc(value: String) = URLEncoder.encode(value, "UTF-8")
 
     private companion object {
-        const val CONNECT_TIMEOUT_MS = 2_500
-        const val READ_TIMEOUT_MS = 3_500
-        const val MAX_SEARCHES = 2
+        const val CONNECT_TIMEOUT_MS = 4_000
+        const val READ_TIMEOUT_MS = 5_000
+        const val MAX_SEARCHES = 5
         const val MIN_MATCH_SCORE = 6
+        const val EXACT_DURATION_TOLERANCE_SEC = 3.0
+        const val USER_AGENT = "Sonora/1.0 (Android Music Player)"
+        val UNKNOWN_META_VALUES = setOf("unknown", "<unknown>", "unknown artist", "unknown album")
+        val GENERIC_ALBUM_NAMES = setOf("music", "download", "downloads", "audio", "songs")
+
+        fun defaultHttpGet(url: String): String? {
+            val connection = URL(url).openConnection() as HttpURLConnection
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = READ_TIMEOUT_MS
+            connection.setRequestProperty("User-Agent", USER_AGENT)
+            return try {
+                if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+                connection.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                connection.disconnect()
+            }
+        }
     }
 }
 
@@ -235,6 +312,7 @@ private data class Response(
     val trackName: String? = null,
     val artistName: String? = null,
     val albumName: String? = null,
+    val duration: Double? = null,
     val plainLyrics: String? = null,
     val syncedLyrics: String? = null,
     val instrumental: Boolean = false,
