@@ -383,6 +383,43 @@ class SonoraComposeUiTest {
     }
 
     @Test
+    fun appearanceSettings_hidesNowPlayingOptionsWhenLiquidGlassIsOff() {
+        val themePrefs = ThemePreferences.from(context)
+        composeRule.setContent {
+            SonoraTheme {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    AppearanceSettingsSection(
+                        themePreferences = themePrefs,
+                        selectedTheme = AppTheme.DARK,
+                        pureBlack = true,
+                        dynamicColor = false,
+                        wallpaperSeed = Color(0xFFE92B2B),
+                        darkTheme = true,
+                        selectedPalette = DynamicPalette.TONAL_SPOT,
+                        customColor = 0xFFE92B2B.toInt(),
+                        accentStyle = AccentStyle.SOLID,
+                        accentGradient = AccentGradient.SUNSET,
+                        customGradientStart = 0xFFE92DE2.toInt(),
+                        customGradientEnd = 0xFF4A00E0.toInt(),
+                        liquidGlass = false,
+                        glassTint = 0.5f,
+                        animatedAlbumArt = true,
+                        fullScreenAlbumArt = true,
+                        paintEveryCover = true,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.settings_glass_clear)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.settings_glass_tinted)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.settings_section_now_playing)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.settings_animated_album_art)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.settings_fullscreen_album_art)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.settings_paint_every_cover)).assertDoesNotExist()
+    }
+
+    @Test
     fun playbackSettings_crossfadeToggleShowsAndHidesSlider() {
         val secondsState = androidx.compose.runtime.mutableIntStateOf(0)
         composeRule.setContent {

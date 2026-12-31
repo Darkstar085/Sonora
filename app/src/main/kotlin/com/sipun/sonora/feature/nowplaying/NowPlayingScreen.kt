@@ -162,9 +162,13 @@ fun NowPlayingScreen(
     val context = LocalContext.current
     val preferences = remember(context) { SonoraPreferences(context) }
     val themePreferences = remember(context) { ThemePreferences.from(context.applicationContext) }
-    val animatedAlbumArt by themePreferences.animatedAlbumArt.collectAsStateWithLifecycle()
-    val fullScreenAlbumArt by themePreferences.fullScreenAlbumArt.collectAsStateWithLifecycle()
-    val paintEveryCover by themePreferences.paintEveryCover.collectAsStateWithLifecycle()
+    val glassEnabled = LocalLiquidGlassEnabled.current
+    val animatedAlbumArtPref by themePreferences.animatedAlbumArt.collectAsStateWithLifecycle()
+    val fullScreenAlbumArtPref by themePreferences.fullScreenAlbumArt.collectAsStateWithLifecycle()
+    val paintEveryCoverPref by themePreferences.paintEveryCover.collectAsStateWithLifecycle()
+    val animatedAlbumArt = glassEnabled && animatedAlbumArtPref
+    val fullScreenAlbumArt = glassEnabled && fullScreenAlbumArtPref
+    val paintEveryCover = glassEnabled && paintEveryCoverPref
     val state by playerController.state.collectAsStateWithLifecycle()
     val favoriteIds by preferences.favoriteIdsFlow.collectAsStateWithLifecycle()
     var driftTimeSec by remember(animatedAlbumArt) { mutableFloatStateOf(0f) }
@@ -347,7 +351,6 @@ fun NowPlayingScreen(
 
     val nowPlayingBackdrop = rememberGlassBackdrop()
     val nowPlayingOverlayHost = remember { com.sipun.sonora.ui.theme.GlassOverlayHost() }
-    val glassEnabled = LocalLiquidGlassEnabled.current
     androidx.compose.runtime.CompositionLocalProvider(
         LocalGlassBackdrop provides nowPlayingBackdrop,
         LocalInsideGlassBackdrop provides false,

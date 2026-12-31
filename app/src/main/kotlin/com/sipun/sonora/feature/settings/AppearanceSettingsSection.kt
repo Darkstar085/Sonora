@@ -222,48 +222,56 @@ internal fun AppearanceSettingsSection(
         }
     }
 
-    Spacer(Modifier.height(14.dp))
-    SettingsGroupedCard {
-        Text(
-            text = stringResource(R.string.settings_section_now_playing),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-        )
-        SettingsRow(
-            icon = Icons.Default.MotionPhotosOn,
-            title = stringResource(R.string.settings_animated_album_art),
-            subtitle = stringResource(R.string.settings_animated_album_art_detail),
-            trailing = {
-                SonoraSwitch(
-                    checked = animatedAlbumArt,
-                    onCheckedChange = themePreferences::setAnimatedAlbumArt,
+    AnimatedVisibility(
+        visible = liquidGlass,
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
+    ) {
+        Column {
+            Spacer(Modifier.height(14.dp))
+            SettingsGroupedCard {
+                Text(
+                    text = stringResource(R.string.settings_section_now_playing),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
                 )
-            },
-        )
-        SettingsRow(
-            icon = Icons.Default.Fullscreen,
-            title = stringResource(R.string.settings_fullscreen_album_art),
-            subtitle = stringResource(R.string.settings_fullscreen_album_art_detail),
-            trailing = {
-                SonoraSwitch(
-                    checked = fullScreenAlbumArt,
-                    onCheckedChange = themePreferences::setFullScreenAlbumArt,
+                SettingsRow(
+                    icon = Icons.Default.MotionPhotosOn,
+                    title = stringResource(R.string.settings_animated_album_art),
+                    subtitle = stringResource(R.string.settings_animated_album_art_detail),
+                    trailing = {
+                        SonoraSwitch(
+                            checked = animatedAlbumArt,
+                            onCheckedChange = themePreferences::setAnimatedAlbumArt,
+                        )
+                    },
                 )
-            },
-        )
-        SettingsRow(
-            icon = Icons.Default.FormatPaint,
-            title = stringResource(R.string.settings_paint_every_cover),
-            subtitle = stringResource(R.string.settings_paint_every_cover_detail),
-            trailing = {
-                SonoraSwitch(
-                    checked = paintEveryCover,
-                    onCheckedChange = themePreferences::setPaintEveryCover,
+                SettingsRow(
+                    icon = Icons.Default.Fullscreen,
+                    title = stringResource(R.string.settings_fullscreen_album_art),
+                    subtitle = stringResource(R.string.settings_fullscreen_album_art_detail),
+                    trailing = {
+                        SonoraSwitch(
+                            checked = fullScreenAlbumArt,
+                            onCheckedChange = themePreferences::setFullScreenAlbumArt,
+                        )
+                    },
                 )
-            },
-        )
+                SettingsRow(
+                    icon = Icons.Default.FormatPaint,
+                    title = stringResource(R.string.settings_paint_every_cover),
+                    subtitle = stringResource(R.string.settings_paint_every_cover_detail),
+                    trailing = {
+                        SonoraSwitch(
+                            checked = paintEveryCover,
+                            onCheckedChange = themePreferences::setPaintEveryCover,
+                        )
+                    },
+                )
+            }
+        }
     }
 }
 

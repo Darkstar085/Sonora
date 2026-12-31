@@ -110,7 +110,7 @@ A local-first, privacy-friendly music player for Android, built around your loca
 - Use Android dynamic color with selectable palette styles
 - Choose solid accent colors or gradient presets, including custom gradient colors
 - Enable Liquid Glass with a live Clear-to-Tinted strength slider across cards, buttons, popups, dialogs, and sheets
-- Toggle animated album art, full-screen album art, and cover-tinted Now Playing colors
+- Toggle animated album art, full-screen album art, and cover-tinted Now Playing colors when Liquid Glass is enabled
 - Album and artist detail pages with a grouped glass song card and concentric action pills
 - Consistent typography and tactile spring sliders across Home, Settings, lyrics, and supporting UI
 
