@@ -78,6 +78,8 @@ import com.sipun.sonora.domain.Song
 import com.sipun.sonora.player.PlayerController
 import com.sipun.sonora.ui.components.SonoraMiniPlayer
 import com.sipun.sonora.ui.components.SonoraSearchBar
+import com.sipun.sonora.ui.components.SongIndexRailPopupState
+import com.sipun.sonora.ui.components.SongIndexTeardropPopupHost
 import com.sipun.sonora.ui.theme.BrushScriptFont
 import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.accentGradientTint
@@ -257,6 +259,10 @@ fun HomeScreen(
                 }
 
                 val homeBackdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
+                val railPopupState = remember { SongIndexRailPopupState() }
+                LaunchedEffect(pagerState.currentPage) {
+                    if (pagerState.currentPage != 1) railPopupState.hide()
+                }
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -321,6 +327,7 @@ fun HomeScreen(
                                     songs = repository.songs()
                                 }
                             },
+                            railPopupState = railPopupState,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth(),
@@ -330,19 +337,23 @@ fun HomeScreen(
 
                     Box(
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
+                            .fillMaxSize()
                             .zIndex(2f),
                     ) {
                         androidx.compose.runtime.CompositionLocalProvider(
                             com.sipun.sonora.ui.theme.LocalGlassBackdrop provides homeBackdrop,
                             com.sipun.sonora.ui.theme.LocalInsideGlassBackdrop provides false,
                         ) {
+                            SongIndexTeardropPopupHost(
+                                state = railPopupState,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = pagerState.currentPage != 0 && playerState.currentSong != null,
                                 enter = fadeIn() + slideInVertically { it / 2 },
                                 exit = fadeOut() + slideOutVertically { it / 2 },
                                 modifier = Modifier
+                                    .align(Alignment.BottomCenter)
                                     .fillMaxWidth()
                                     .navigationBarsPadding()
                                     .padding(bottom = 10.dp),
@@ -527,6 +538,7 @@ private fun HomeTabContent(
     onOpenPlaylist: (String) -> Unit,
     onNavigateToTab: (Int) -> Unit,
     onRefreshSongs: () -> Unit,
+    railPopupState: SongIndexRailPopupState,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
@@ -581,6 +593,7 @@ private fun HomeTabContent(
                         onOpenAlbum,
                         onOpenArtist,
                         onChanged = onRefreshSongs,
+                        railPopupState = railPopupState,
                     )
 
                     2 -> if (filtered.isEmpty() && query.isNotBlank()) EmptySearchState(query)

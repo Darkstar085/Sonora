@@ -14,12 +14,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.down
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.moveTo
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.up
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sipun.sonora.core.update.AppUpdate
@@ -1332,5 +1338,126 @@ class SonoraComposeUiTest {
 
         composeRule.onNodeWithContentDescription(context.getString(R.string.lyrics_embed)).performClick()
         assertTrue(embeddedClicked)
+    }
+
+    @Test
+    fun songIndexRail_dragShowsTeardropPopupAndJumpsToSection() {
+        val buckets = listOf(
+            com.sipun.sonora.ui.components.SongIndexBucket("A", firstIndex = 0, count = 4),
+            com.sipun.sonora.ui.components.SongIndexBucket("K", firstIndex = 4, count = 4),
+            com.sipun.sonora.ui.components.SongIndexBucket("M", firstIndex = 8, count = 4),
+            com.sipun.sonora.ui.components.SongIndexBucket("Z", firstIndex = 12, count = 4),
+        )
+        var lastJump = -1
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.ui.components.SongIndexRail(
+                    songCount = 16,
+                    buckets = buckets,
+                    firstVisibleSongIndex = 0,
+                    onJumpToSongIndex = { lastJump = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("song_index_rail").assertIsDisplayed()
+        composeRule.onNodeWithTag("song_index_rail").performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(centerX, height * 0.9f))
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("song_index_popup").assertIsDisplayed()
+        assertEquals(12, lastJump)
+
+        composeRule.onNodeWithTag("song_index_rail").performTouchInput {
+            moveTo(androidx.compose.ui.geometry.Offset(centerX, height * 0.35f))
+        }
+        composeRule.waitForIdle()
+        assertEquals(4, lastJump)
+
+        composeRule.onNodeWithTag("song_index_rail").performTouchInput { up() }
+        composeRule.waitUntil(timeoutMillis = 2_000L) {
+            composeRule.onAllNodesWithTag("song_index_popup").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun songIndexRail_recentSortShowsPlainThumbWithoutTeardropPopup() {
+        var lastJump = -1
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.ui.components.SongIndexRail(
+                    songCount = 20,
+                    buckets = emptyList(),
+                    firstVisibleSongIndex = 0,
+                    onJumpToSongIndex = { lastJump = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("song_scroll_thumb_rail").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("song_index_rail").assertCountEquals(0)
+        composeRule.onNodeWithTag("song_scroll_thumb_rail").performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(centerX, height * 0.5f))
+        }
+        composeRule.waitForIdle()
+        assertTrue(lastJump in 8..12)
+        composeRule.onAllNodesWithTag("song_index_popup").assertCountEquals(0)
+        composeRule.onNodeWithTag("song_scroll_thumb_rail").performTouchInput { up() }
+    }
+
+    @Test
+    fun songIndexRail_hidesWhenSongCountBelowMinimum() {
+        val buckets = listOf(
+            com.sipun.sonora.ui.components.SongIndexBucket("A", 0, 2),
+            com.sipun.sonora.ui.components.SongIndexBucket("B", 2, 2),
+            com.sipun.sonora.ui.components.SongIndexBucket("C", 4, 2),
+        )
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.ui.components.SongIndexRail(
+                    songCount = 6,
+                    buckets = buckets,
+                    firstVisibleSongIndex = 0,
+                    onJumpToSongIndex = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
+        composeRule.onAllNodesWithTag("song_index_rail").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("song_scroll_thumb_rail").assertCountEquals(0)
+    }
+
+    @Test
+    fun songIndexRail_nonGlassFallbackDisplaysPopup() {
+        val buckets = listOf(
+            com.sipun.sonora.ui.components.SongIndexBucket("A", 0, 4),
+            com.sipun.sonora.ui.components.SongIndexBucket("B", 4, 4),
+            com.sipun.sonora.ui.components.SongIndexBucket("C", 8, 4),
+        )
+        composeRule.setContent {
+            SonoraTheme {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.sipun.sonora.ui.theme.LocalLiquidGlassEnabled provides false,
+                ) {
+                    com.sipun.sonora.ui.components.SongIndexRail(
+                        songCount = 12,
+                        buckets = buckets,
+                        firstVisibleSongIndex = 0,
+                        onJumpToSongIndex = {},
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("song_index_rail").performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(centerX, height * 0.5f))
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("song_index_popup").assertIsDisplayed()
+        composeRule.onNodeWithTag("song_index_rail").performTouchInput { up() }
     }
 }

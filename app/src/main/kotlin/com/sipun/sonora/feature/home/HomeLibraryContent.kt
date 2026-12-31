@@ -32,9 +32,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,11 +54,17 @@ import com.sipun.sonora.feature.sorting.SongSortOption
 import com.sipun.sonora.feature.sorting.SongSortScope
 import com.sipun.sonora.feature.sorting.sortSongs
 import com.sipun.sonora.player.PlayerController
+import com.sipun.sonora.ui.components.MIN_SONGS_FOR_INDEX_RAIL
 import com.sipun.sonora.ui.components.PlayingEqualizer
 import com.sipun.sonora.ui.components.SongActionConfig
 import com.sipun.sonora.ui.components.SongArtworkImage
+import com.sipun.sonora.ui.components.SongIndexRail
+import com.sipun.sonora.ui.components.SongIndexRailPopupState
+import com.sipun.sonora.ui.components.SongIndexRailReservedEndPadding
 import com.sipun.sonora.ui.components.SongMoreButton
 import com.sipun.sonora.ui.components.SongSortButton
+import com.sipun.sonora.ui.components.buildSongIndexBuckets
+import kotlinx.coroutines.launch
 import com.sipun.sonora.ui.theme.SonoraWidthClass
 import com.sipun.sonora.ui.theme.accentGradientTint
 import com.sipun.sonora.ui.theme.classifyWindowLayout
@@ -72,6 +80,7 @@ internal fun SongList(
     openAlbum: (String) -> Unit,
     openArtist: (String) -> Unit,
     onChanged: () -> Unit,
+    railPopupState: SongIndexRailPopupState? = null,
 ) {
     var sortOptionKey by rememberSaveable(preferences) {
         mutableStateOf(preferences.sortOption(SongSortScope.SONGS.key))
@@ -80,84 +89,126 @@ internal fun SongList(
     val playerState by player.state.collectAsStateWithLifecycle()
     val history by preferences.listeningHistoryIdsFlow.collectAsStateWithLifecycle()
     val sortedSongs = remember(songs, sortOption, history) { sortSongs(songs, sortOption, history) }
+    val indexBuckets = remember(sortedSongs, sortOption) {
+        buildSongIndexBuckets(sortedSongs, sortOption)
+    }
+    val reserveRailPadding = sortedSongs.size >= MIN_SONGS_FOR_INDEX_RAIL
+    val cardEndPadding = if (reserveRailPadding) SongIndexRailReservedEndPadding else 0.dp
+    val scope = rememberCoroutineScope()
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val layout = classifyWindowLayout(maxWidth, maxHeight)
         if (layout.widthClass != SonoraWidthClass.COMPACT) {
             val gridState = rememberLazyGridState()
-            LazyVerticalGrid(
-                state = gridState,
-                columns = GridCells.Adaptive(minSize = layout.listGridMinColumnWidth),
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 132.dp),
-            ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    SongListHeader(
-                        songCount = sortedSongs.size,
-                        sortOption = sortOption,
-                        onShuffle = { player.playQueueShuffled(sortedSongs) },
-                        onOptionSelected = { option ->
-                            sortOptionKey = option.key
-                            preferences.setSortOption(SongSortScope.SONGS.key, option.key)
-                        },
-                    )
+            val firstVisibleSongIndex by remember(gridState) {
+                derivedStateOf { (gridState.firstVisibleItemIndex - 1).coerceAtLeast(0) }
+            }
+            Box(Modifier.fillMaxSize()) {
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = GridCells.Adaptive(minSize = layout.listGridMinColumnWidth),
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(end = cardEndPadding, bottom = 132.dp),
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        SongListHeader(
+                            songCount = sortedSongs.size,
+                            sortOption = sortOption,
+                            onShuffle = { player.playQueueShuffled(sortedSongs) },
+                            onOptionSelected = { option ->
+                                sortOptionKey = option.key
+                                preferences.setSortOption(SongSortScope.SONGS.key, option.key)
+                            },
+                        )
+                    }
+                    gridItemsIndexed(sortedSongs, key = { _, song -> song.id }) { index, song ->
+                        SongCard(
+                            song = song,
+                            player = player,
+                            isCurrentSong = playerState.currentSong?.id == song.id,
+                            isPlaying = playerState.isPlaying,
+                            onClick = { player.playQueue(sortedSongs, index); open() },
+                            preferences = preferences,
+                            onOpenAlbum = openAlbum,
+                            onOpenArtist = openArtist,
+                            actions = SongActionConfig(
+                                showRemoveFromDevice = true,
+                                showEditMetadata = true,
+                            ),
+                            onChanged = onChanged,
+                        )
+                    }
                 }
-                gridItemsIndexed(sortedSongs, key = { _, song -> song.id }) { index, song ->
-                    SongCard(
-                        song = song,
-                        player = player,
-                        isCurrentSong = playerState.currentSong?.id == song.id,
-                        isPlaying = playerState.isPlaying,
-                        onClick = { player.playQueue(sortedSongs, index); open() },
-                        preferences = preferences,
-                        onOpenAlbum = openAlbum,
-                        onOpenArtist = openArtist,
-                        actions = SongActionConfig(
-                            showRemoveFromDevice = true,
-                            showEditMetadata = true,
-                        ),
-                        onChanged = onChanged,
-                    )
-                }
+                SongIndexRail(
+                    songCount = sortedSongs.size,
+                    buckets = indexBuckets,
+                    firstVisibleSongIndex = firstVisibleSongIndex,
+                    onJumpToSongIndex = { index ->
+                        scope.launch { gridState.scrollToItem(index + 1) }
+                    },
+                    popupState = railPopupState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = 48.dp, bottom = 132.dp),
+                )
             }
         } else {
             val listState = rememberLazyListState()
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 132.dp),
-            ) {
-                item {
-                    SongListHeader(
-                        songCount = sortedSongs.size,
-                        sortOption = sortOption,
-                        onShuffle = { player.playQueueShuffled(sortedSongs) },
-                        onOptionSelected = { option ->
-                            sortOptionKey = option.key
-                            preferences.setSortOption(SongSortScope.SONGS.key, option.key)
-                        },
-                    )
+            val firstVisibleSongIndex by remember(listState) {
+                derivedStateOf { (listState.firstVisibleItemIndex - 1).coerceAtLeast(0) }
+            }
+            Box(Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 132.dp),
+                ) {
+                    item {
+                        SongListHeader(
+                            songCount = sortedSongs.size,
+                            sortOption = sortOption,
+                            onShuffle = { player.playQueueShuffled(sortedSongs) },
+                            onOptionSelected = { option ->
+                                sortOptionKey = option.key
+                                preferences.setSortOption(SongSortScope.SONGS.key, option.key)
+                            },
+                        )
+                    }
+                    itemsIndexed(sortedSongs, key = { _, song -> song.id }) { index, song ->
+                        Box(Modifier.padding(end = cardEndPadding)) {
+                            SongCard(
+                                song = song,
+                                player = player,
+                                isCurrentSong = playerState.currentSong?.id == song.id,
+                                isPlaying = playerState.isPlaying,
+                                onClick = { player.playQueue(sortedSongs, index); open() },
+                                preferences = preferences,
+                                onOpenAlbum = openAlbum,
+                                onOpenArtist = openArtist,
+                                actions = SongActionConfig(
+                                    showRemoveFromDevice = true,
+                                    showEditMetadata = true,
+                                ),
+                                onChanged = onChanged,
+                            )
+                        }
+                    }
                 }
-                itemsIndexed(sortedSongs, key = { _, song -> song.id }) { index, song ->
-                    SongCard(
-                        song = song,
-                        player = player,
-                        isCurrentSong = playerState.currentSong?.id == song.id,
-                        isPlaying = playerState.isPlaying,
-                        onClick = { player.playQueue(sortedSongs, index); open() },
-                        preferences = preferences,
-                        onOpenAlbum = openAlbum,
-                        onOpenArtist = openArtist,
-                        actions = SongActionConfig(
-                            showRemoveFromDevice = true,
-                            showEditMetadata = true,
-                        ),
-                        onChanged = onChanged,
-                    )
-                }
+                SongIndexRail(
+                    songCount = sortedSongs.size,
+                    buckets = indexBuckets,
+                    firstVisibleSongIndex = firstVisibleSongIndex,
+                    onJumpToSongIndex = { index ->
+                        scope.launch { listState.scrollToItem(index + 1) }
+                    },
+                    popupState = railPopupState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = 48.dp, bottom = 132.dp),
+                )
             }
         }
     }

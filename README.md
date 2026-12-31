@@ -71,6 +71,7 @@ A local-first, privacy-friendly music player for Android, built around your loca
 - Scan and browse music stored on the device, with song, album, and artist detail pages
 - Search songs by title, artist, and album
 - Create and manage playlists, mark favorites, and sort library collections
+- Jump across long song lists with a side index rail and frosted teardrop popup
 - Home overview for recently added tracks, listening history, and recently played music
 - Exclude selected folders from the library
 - Display embedded album artwork and local audio metadata
