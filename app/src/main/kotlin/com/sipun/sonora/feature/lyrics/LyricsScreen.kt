@@ -592,7 +592,7 @@ internal fun GlassLyricsHeaderRow(
                     )
                 }
             }
-            var favBurstKey by remember(song.id) { mutableStateOf(0) }
+            var favBurstKey by remember(song.id) { mutableIntStateOf(0) }
             GlassCircleIconButton(
                 onClick = {
                     if (!favorite) favBurstKey += 1
@@ -727,10 +727,10 @@ private fun GlassLyricsBody(
 internal fun ImmersiveLyricsList(
     lyrics: Lyrics,
     positionMs: Long,
-    isPlaying: Boolean = false,
-    playbackSpeed: Float = 1f,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    isPlaying: Boolean = false,
+    playbackSpeed: Float = 1f,
 ) {
     val listState = rememberLazyListState()
     val density = LocalDensity.current
@@ -1123,10 +1123,10 @@ private fun LyricsCardArea(
 internal fun LyricsCard(
     lyrics: Lyrics,
     positionMs: Long,
-    isPlaying: Boolean = false,
-    playbackSpeed: Float = 1f,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    isPlaying: Boolean = false,
+    playbackSpeed: Float = 1f,
 ) {
     val listState = rememberLazyListState()
     val density = LocalDensity.current

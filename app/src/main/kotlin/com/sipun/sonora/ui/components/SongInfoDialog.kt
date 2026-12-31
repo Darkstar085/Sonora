@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -58,8 +59,11 @@ internal fun SongInfoDialog(
     song: Song,
     onDismiss: () -> Unit,
     initialDetails: SongTechnicalDetails? = null,
+    fallbackDurationMs: Long = 0L,
+    fallbackBitDepth: Int = 0,
 ) {
     val context = LocalContext.current
+    val locale = LocalLocale.current.platformLocale
     var details by remember(song.id) { mutableStateOf(initialDetails) }
     var loading by remember(song.id) { mutableStateOf(initialDetails == null) }
     val copiedMessage = stringResource(R.string.song_info_path_copied)
@@ -75,9 +79,17 @@ internal fun SongInfoDialog(
     val d = details
     val frontArtBytes = d?.artworks?.firstOrNull { it.pictureType == AudioTechnicalInfo.PICTURE_TYPE_FRONT }?.data
         ?: d?.artworks?.firstOrNull()?.data
-    val formatBadge = d?.format?.takeIf { it.isNotBlank() }
-        ?: song.folder?.substringAfterLast('.', "")?.uppercase(Locale.US)?.takeIf { it.length in 2..5 }
-    val durationText = if (song.durationMs > 0L) formatPlaybackTime(song.durationMs) else dash
+    val formatBadge = d?.format?.takeIf { it.isNotBlank() }?.let { raw ->
+        AudioTechnicalInfo.normalizeDisplayFormat(raw, d.encodingType, d.filePath, d.isLossless)
+    } ?: song.folder?.substringAfterLast('.', "")?.uppercase(Locale.US)?.takeIf { it.length in 2..5 }
+    val resolvedDurationMs = listOf(song.durationMs, d?.durationMs ?: 0L, fallbackDurationMs)
+        .firstOrNull { it > 0L } ?: 0L
+    val durationText = if (resolvedDurationMs > 0L) formatPlaybackTime(resolvedDurationMs) else dash
+    val resolvedBitDepth = if (fallbackBitDepth > 0 && formatBadge == "ALAC") {
+        fallbackBitDepth
+    } else {
+        d?.bitsPerSample ?: 0
+    }
     val sizeText = d?.let { AudioTechnicalInfo.formatFileSize(it.fileSizeBytes) } ?: dash
     val bitrateText = d?.bitRateKbps?.takeIf { it > 0 }?.let { "$it kbps" } ?: dash
     val sampleRateText = d?.sampleRateHz?.takeIf { it > 0 }?.let {
@@ -173,11 +185,11 @@ internal fun SongInfoDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     val formatLabel = buildString {
-                        append(d.format.ifBlank { dash })
+                        append(formatBadge?.takeIf { it.isNotBlank() } ?: dash)
                         if (d.isLossless) append(" • Lossless")
                     }
                     val bitDepthLabel = buildList {
-                        if (d.bitsPerSample > 0) add("${d.bitsPerSample}-bit")
+                        if (resolvedBitDepth > 0) add("${resolvedBitDepth}-bit")
                         if (!sampleRateText.isNullOrBlank()) add(sampleRateText)
                     }.joinToString(" • ").ifBlank { dash }
                     val channelsLabel = buildList {
@@ -189,7 +201,7 @@ internal fun SongInfoDialog(
                     InfoGroupedCard(
                         buildList {
                             add(stringResource(R.string.song_info_format) to formatLabel)
-                            val qualityLabel = if (d.bitsPerSample > 0) {
+                            val qualityLabel = if (resolvedBitDepth > 0) {
                                 stringResource(R.string.song_info_bit_depth)
                             } else {
                                 stringResource(R.string.song_info_sample_rate)
@@ -219,7 +231,7 @@ internal fun SongInfoDialog(
                         d.year?.takeIf { it > 0 }?.let { add(it.toString()) }
                     }.joinToString(" • ").ifBlank { null }
                     val addedDate = d.dateAddedSeconds.takeIf { it > 0L }?.let {
-                        SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(it * 1_000L))
+                        SimpleDateFormat("MMM d, yyyy", locale).format(Date(it * 1_000L))
                     }
                     val displayPath = d.filePath.ifBlank { song.folder.orEmpty() }
 

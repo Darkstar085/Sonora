@@ -57,6 +57,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -368,7 +369,7 @@ fun SonoraSwitch(
     ) {
         Box(
             modifier = Modifier
-                .offset(x = thumbOffset)
+                .offset { IntOffset(thumbOffset.roundToPx(), 0) }
                 .width(thumbWidth)
                 .height(24.dp)
                 .shadow(3.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.28f))
@@ -580,7 +581,7 @@ fun SonoraFloatingGlassMenu(
                                 var tileFavoriteActive by remember(action.active, action.label) {
                                     mutableStateOf(action.active)
                                 }
-                                var favBurstKey by remember(action.label) { mutableStateOf(0) }
+                                var favBurstKey by remember(action.label) { mutableIntStateOf(0) }
                                 val tileTint = if (tileFavoriteActive) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
@@ -741,8 +742,8 @@ fun SonoraFloatingGlassMenu(
 @Composable
 internal fun SonoraGlassDialogOverlay(
     onDismiss: () -> Unit,
-    dismissOnBackdropClick: Boolean = true,
     modifier: Modifier = Modifier,
+    dismissOnBackdropClick: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val isDark = isDarkUi()

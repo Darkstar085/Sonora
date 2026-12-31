@@ -1460,4 +1460,79 @@ class SonoraComposeUiTest {
         composeRule.onNodeWithTag("song_index_popup").assertIsDisplayed()
         composeRule.onNodeWithTag("song_index_rail").performTouchInput { up() }
     }
+
+    @Test
+    fun audioInfoPill_displaysAllFourAlacSegmentsWithoutTruncation() {
+        composeRule.setContent {
+            SonoraTheme {
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    com.sipun.sonora.feature.nowplaying.AudioInfoPill(
+                        info = com.sipun.sonora.feature.nowplaying.AudioInfo(
+                            bitrate = "1617 kbps",
+                            format = "ALAC",
+                            sampleRate = "44.1 kHz",
+                            bitDepthLabel = "24-bit",
+                        ),
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("1617 kbps").assertIsDisplayed()
+        composeRule.onNodeWithText("ALAC").assertIsDisplayed()
+        composeRule.onNodeWithText("44.1 kHz").assertIsDisplayed()
+        composeRule.onNodeWithText("24-bit").assertIsDisplayed()
+    }
+
+    @Test
+    fun songInfoDialog_usesAlacLabelFallbackDurationAndBitDepth() {
+        val details = com.sipun.sonora.data.media.SongTechnicalDetails(
+            format = "MP4",
+            encodingType = "Apple Lossless",
+            sampleRateHz = 44_100,
+            channels = 2,
+            bitsPerSample = 16,
+            bitRateKbps = 1617,
+            isVariableBitRate = false,
+            isLossless = true,
+            fileSizeBytes = 34 * 1024 * 1024L,
+            dateAddedSeconds = 1_766_900_000L,
+            filePath = "/storage/emulated/0/Music/English/Demons.m4a",
+            albumArtist = "Imagine Dragons",
+            genre = "Rock",
+            year = 2012,
+            track = 4,
+            disc = 1,
+            composer = "",
+            lyricsStatus = "Embedded · Synced",
+            replayGain = com.sipun.sonora.data.media.ReplayGainInfo(),
+            artworks = emptyList(),
+            durationMs = 177_000L,
+        )
+        val song = com.sipun.sonora.domain.Song(
+            id = 99L,
+            title = "Demons",
+            artist = "Imagine Dragons",
+            album = "Night Visions",
+            durationMs = 0L,
+            uri = "content://media/external/audio/media/99",
+        )
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.ui.components.SongInfoDialog(
+                    song = song,
+                    onDismiss = {},
+                    initialDetails = details,
+                    fallbackBitDepth = 24,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("ALAC").assertIsDisplayed()
+        composeRule.onNodeWithText("ALAC • Lossless").assertIsDisplayed()
+        composeRule.onNodeWithText("24-bit • 44.1 kHz").assertIsDisplayed()
+        composeRule.onNodeWithText("2:57").assertIsDisplayed()
+    }
 }

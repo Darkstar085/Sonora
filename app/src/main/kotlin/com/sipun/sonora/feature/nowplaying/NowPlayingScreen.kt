@@ -939,7 +939,12 @@ fun NowPlayingScreen(
 
     if (showInfo) {
         state.currentSong?.let { song ->
-            SongInfoDialog(song, onDismiss = { showInfo = false })
+            SongInfoDialog(
+                song = song,
+                onDismiss = { showInfo = false },
+                fallbackDurationMs = state.durationMs,
+                fallbackBitDepth = state.audioBitDepth,
+            )
         }
     }
 
@@ -1190,10 +1195,10 @@ private fun NowPlayingControlsCard(
     onShowQueue: () -> Unit,
     onToggleFavorite: () -> Unit,
     onShowMore: () -> Unit,
+    modifier: Modifier = Modifier,
     onMoreBoundsChanged: (Rect) -> Unit = {},
     frameless: Boolean = false,
     glassOverHero: Boolean = false,
-    modifier: Modifier = Modifier,
     compactMode: Boolean = false,
 ) {
     val cardShape = RoundedCornerShape(28.dp)
@@ -1260,7 +1265,7 @@ private fun NowPlayingControlsCard(
             AudioInfoPill(
                 info = audioInfo,
                 overGlass = glassOverHero,
-                modifier = Modifier.padding(horizontal = if (compactMode) 4.dp else 12.dp),
+                modifier = Modifier.padding(horizontal = if (compactMode) 0.dp else 2.dp),
             )
 
             Spacer(Modifier.height(if (compactMode) 10.dp else 16.dp))

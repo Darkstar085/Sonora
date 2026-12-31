@@ -71,4 +71,28 @@ class AudioTechnicalInfoTest {
         )
         assertEquals("[01:05.23]Hello\n[01:10.00]World", lrc)
     }
+
+    @Test
+    fun normalizeDisplayFormat_mapsMp4ContainersToAlacAacOrM4a() {
+        assertEquals(
+            "ALAC",
+            AudioTechnicalInfo.normalizeDisplayFormat("MP4", "Apple Lossless", "/Music/Demons.m4a", isLossless = true),
+        )
+        assertEquals(
+            "ALAC",
+            AudioTechnicalInfo.normalizeDisplayFormat("M4A", "ALAC", "/Music/Demons.m4a", isLossless = false),
+        )
+        assertEquals(
+            "AAC",
+            AudioTechnicalInfo.normalizeDisplayFormat("MP4", "AAC-LC", "/Music/Song.m4a", isLossless = false),
+        )
+        assertEquals(
+            "M4A",
+            AudioTechnicalInfo.normalizeDisplayFormat("MP4", "Unknown", "/Music/Song.m4a", isLossless = false),
+        )
+        assertEquals(
+            "FLAC",
+            AudioTechnicalInfo.normalizeDisplayFormat("flac", "libFLAC", "/Music/Song.flac", isLossless = true),
+        )
+    }
 }

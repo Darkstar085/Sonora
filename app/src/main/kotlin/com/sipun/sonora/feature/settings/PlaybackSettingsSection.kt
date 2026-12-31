@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sipun.sonora.R
 import com.sipun.sonora.data.media.ReplayGainMode
+import com.sipun.sonora.ui.theme.SonoraSwitch
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,9 +74,8 @@ internal fun PlaybackSettingsSection(
             title = stringResource(R.string.settings_normalization),
             subtitle = stringResource(R.string.settings_normalization_detail),
             trailing = {
-                PlaybackSwitch(
+                SonoraSwitch(
                     checked = replayGainMode != ReplayGainMode.OFF,
-                    darkTheme = darkTheme,
                     onCheckedChange = { enabled ->
                         onReplayGainModeChange(if (enabled) ReplayGainMode.TRACK else ReplayGainMode.OFF)
                     },
@@ -164,9 +164,8 @@ internal fun PlaybackSettingsSection(
             title = stringResource(R.string.settings_auto_embed_lyrics),
             subtitle = stringResource(R.string.settings_auto_embed_lyrics_detail),
             trailing = {
-                PlaybackSwitch(
+                SonoraSwitch(
                     checked = autoEmbedLyrics,
-                    darkTheme = darkTheme,
                     onCheckedChange = onAutoEmbedLyricsChange,
                 )
             },
@@ -176,9 +175,8 @@ internal fun PlaybackSettingsSection(
             title = stringResource(R.string.settings_keep_screen_awake),
             subtitle = stringResource(R.string.settings_keep_screen_awake_detail),
             trailing = {
-                PlaybackSwitch(
+                SonoraSwitch(
                     checked = keepScreenAwake,
-                    darkTheme = darkTheme,
                     onCheckedChange = onKeepScreenAwakeChange,
                 )
             },
@@ -188,9 +186,8 @@ internal fun PlaybackSettingsSection(
             title = stringResource(R.string.settings_resume_playback),
             subtitle = stringResource(R.string.settings_resume_playback_detail),
             trailing = {
-                PlaybackSwitch(
+                SonoraSwitch(
                     checked = resumePlayback,
-                    darkTheme = darkTheme,
                     onCheckedChange = onResumePlaybackChange,
                 )
             },
@@ -204,9 +201,8 @@ internal fun PlaybackSettingsSection(
                 stringResource(R.string.settings_gapless_playback_detail)
             },
             trailing = {
-                PlaybackSwitch(
+                SonoraSwitch(
                     checked = gaplessPlayback,
-                    darkTheme = darkTheme,
                     onCheckedChange = onGaplessPlaybackChange,
                 )
             },

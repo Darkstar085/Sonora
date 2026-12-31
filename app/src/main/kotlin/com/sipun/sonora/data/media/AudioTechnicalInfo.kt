@@ -1,8 +1,12 @@
 package com.sipun.sonora.data.media
 
 import android.content.Context
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
 import android.provider.MediaStore
 import androidx.core.net.toUri
+import androidx.media3.common.MimeTypes
 import com.sipun.sonora.data.lyrics.LyricsRepository
 import com.sipun.sonora.domain.Song
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +77,7 @@ data class SongTechnicalDetails(
     val lyricsStatus: String,
     val replayGain: ReplayGainInfo,
     val artworks: List<ArtworkSlotInfo>,
+    val durationMs: Long = 0L,
 )
 
 object AudioTechnicalInfo {
@@ -183,12 +188,33 @@ object AudioTechnicalInfo {
         else -> "—"
     }
 
+    fun normalizeDisplayFormat(
+        rawFormat: String,
+        encodingType: String,
+        filePath: String,
+        isLossless: Boolean,
+    ): String {
+        val upper = rawFormat.trim().uppercase(Locale.US)
+        val enc = encodingType.trim().lowercase(Locale.US)
+        if (enc.contains("alac") || enc.contains("apple lossless")) return "ALAC"
+        if (upper == "MP4" || upper == "M4A" || upper == "MP4A" || upper.isBlank()) {
+            return when {
+                isLossless -> "ALAC"
+                enc.contains("aac") -> "AAC"
+                filePath.endsWith(".m4a", ignoreCase = true) -> "M4A"
+                else -> upper
+            }
+        }
+        return upper
+    }
+
     suspend fun readDetails(context: Context, song: Song): SongTechnicalDetails =
         withContext(Dispatchers.IO) {
             val uri = song.uri.toUri()
             var fileSize = 0L
             var dateAdded = song.dateAddedSeconds
             var filePath = song.folder.orEmpty()
+            var durationMs = song.durationMs.coerceAtLeast(0L)
             try {
                 @Suppress("DEPRECATION")
                 context.contentResolver.query(
@@ -197,6 +223,7 @@ object AudioTechnicalInfo {
                         MediaStore.Audio.Media.SIZE,
                         MediaStore.Audio.Media.DATE_ADDED,
                         MediaStore.Audio.Media.DATA,
+                        MediaStore.Audio.Media.DURATION,
                     ),
                     null,
                     null,
@@ -207,6 +234,9 @@ object AudioTechnicalInfo {
                         val added = cursor.getLong(1)
                         if (added > 0L) dateAdded = added
                         cursor.getString(2)?.takeIf { it.isNotBlank() }?.let { filePath = it }
+                        if (durationMs <= 0L) {
+                            durationMs = cursor.getLong(3).coerceAtLeast(0L)
+                        }
                     }
                 }
             } catch (_: Exception) {
@@ -260,6 +290,9 @@ object AudioTechnicalInfo {
                         bitRate = props.bitRate
                         isVbr = props.isVariableBitRate
                         isLossless = props.isLossless
+                        if (durationMs <= 0L) {
+                            durationMs = props.duration.inWholeMilliseconds.coerceAtLeast(0L)
+                        }
 
                         val tag = audioFile.tag
                         albumArtist = tag.first(FieldKey.ALBUM_ARTIST).orEmpty()
@@ -295,8 +328,52 @@ object AudioTechnicalInfo {
                 else -> "None"
             }
 
+            val displayFormat = normalizeDisplayFormat(
+                rawFormat = format,
+                encodingType = encodingType,
+                filePath = filePath,
+                isLossless = isLossless,
+            )
+
+            if (durationMs <= 0L || displayFormat == "ALAC") {
+                val retriever = MediaMetadataRetriever()
+                val extractor = MediaExtractor()
+                try {
+                    context.contentResolver.openFileDescriptor(uri, "r")?.use { fd ->
+                        if (durationMs <= 0L) {
+                            retriever.setDataSource(fd.fileDescriptor)
+                            durationMs = retriever
+                                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                                ?.toLongOrNull()
+                                ?.coerceAtLeast(0L) ?: 0L
+                        }
+                        if (displayFormat == "ALAC") {
+                            extractor.setDataSource(fd.fileDescriptor)
+                            for (index in 0 until extractor.trackCount) {
+                                val trackFormat = extractor.getTrackFormat(index)
+                                val mime = trackFormat.getString(MediaFormat.KEY_MIME)
+                                if (MimeTypes.AUDIO_ALAC.equals(mime, ignoreCase = true)) {
+                                    val csd = trackFormat.getByteBuffer("csd-0")
+                                    if (csd != null && csd.remaining() > 5) {
+                                        val depth = csd.get(csd.position() + 5).toInt() and 0xff
+                                        if (depth == 16 || depth == 24 || depth == 32) {
+                                            bitsPerSample = depth
+                                        }
+                                    }
+                                    break
+                                }
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                } finally {
+                    extractor.release()
+                    retriever.release()
+                }
+            }
+
             SongTechnicalDetails(
-                format = format.uppercase(Locale.US),
+                format = displayFormat,
                 encodingType = encodingType,
                 sampleRateHz = sampleRate,
                 channels = channels,
@@ -316,6 +393,7 @@ object AudioTechnicalInfo {
                 lyricsStatus = lyricsStatus,
                 replayGain = replayGain,
                 artworks = artworks,
+                durationMs = durationMs,
             )
         }
 

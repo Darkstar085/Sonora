@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_container"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    tools:ignore="UseAppTint">
 
     <ImageView
         android:id="@+id/widget_backdrop_image"
@@ -29,32 +31,31 @@
         android:padding="12dp">
 
         <FrameLayout
+            android:id="@+id/widget_btn_play_pause_container"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_gravity="end">
+
+            <ImageView
+                android:id="@+id/widget_btn_play_pause_bg"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_m3_play_bg" />
+
+            <ImageView
+                android:id="@+id/widget_btn_play_pause"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/playback_play"
+                android:src="@drawable/ic_widget_play" />
+        </FrameLayout>
+
+        <View
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1">
-
-            <FrameLayout
-                android:id="@+id/widget_btn_play_pause_container"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:layout_gravity="top|end">
-
-                <ImageView
-                    android:id="@+id/widget_btn_play_pause_bg"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="@null"
-                    android:src="@drawable/widget_m3_play_bg" />
-
-                <ImageView
-                    android:id="@+id/widget_btn_play_pause"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_gravity="center"
-                    android:contentDescription="@string/playback_play"
-                    android:src="@drawable/ic_widget_play" />
-            </FrameLayout>
-        </FrameLayout>
+            android:layout_weight="1" />
 
         <TextView
             android:id="@+id/widget_song_title"

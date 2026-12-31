@@ -123,18 +123,6 @@ internal fun SettingsPermissionRow(
     )
 }
 
-@Composable
-internal fun PlaybackSwitch(
-    checked: Boolean,
-    darkTheme: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    SonoraSwitch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CrossfadeSelector(

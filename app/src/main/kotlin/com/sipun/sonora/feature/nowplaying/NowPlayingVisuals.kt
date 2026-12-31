@@ -19,6 +19,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -342,6 +345,7 @@ internal fun loadAudioInfo(context: android.content.Context, uriString: String):
 internal fun audioFormatLabel(context: android.content.Context, mimeType: String?): String =
     when (mimeType?.lowercase()) {
         "audio/mpeg" -> "MP3"
+        "audio/alac" -> "ALAC"
         "audio/mp4", "audio/x-m4a" -> "M4A"
         "audio/flac" -> "FLAC"
         "audio/ogg", "audio/vorbis" -> "OGG"
@@ -379,18 +383,20 @@ internal fun AudioInfoPill(
         border = androidx.compose.foundation.BorderStroke(0.85.dp, borderColor),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AudioInfoItem(Icons.Default.MusicNote, info.bitrate, Modifier.weight(1f, fill = false))
+            AudioInfoItem(Icons.Default.MusicNote, info.bitrate)
             AudioInfoDivider()
-            AudioInfoItem(Icons.Default.Description, info.format, Modifier.weight(1f, fill = false))
+            AudioInfoItem(Icons.Default.Description, info.format)
             AudioInfoDivider()
-            AudioInfoItem(Icons.Default.GraphicEq, info.sampleRate, Modifier.weight(1f, fill = false))
+            AudioInfoItem(Icons.Default.GraphicEq, info.sampleRate)
             if (!info.bitDepthLabel.isNullOrBlank()) {
                 AudioInfoDivider()
-                AudioInfoItem(Icons.Default.GraphicEq, info.bitDepthLabel, Modifier.weight(1f, fill = false))
+                AudioInfoItem(Icons.Default.HighQuality, info.bitDepthLabel)
             }
         }
     }
@@ -404,23 +410,22 @@ internal fun AudioInfoItem(
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            modifier = Modifier.size(15.dp),
+            modifier = Modifier.size(13.dp),
             tint = MaterialTheme.colorScheme.primary,
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             softWrap = false,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

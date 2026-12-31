@@ -512,18 +512,11 @@ open class SonoraWidgetProvider : AppWidgetProvider() {
             if (!artUriStr.isNullOrBlank()) {
                 try {
                     val uri = artUriStr.toUri()
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        BitmapFactory.decodeStream(stream, null, bounds)
-                    }
-                    if (bounds.outWidth > 0 && bounds.outHeight > 0) {
-                        val options = BitmapFactory.Options().apply {
-                            inSampleSize = calculateSampleSize(bounds.outWidth, bounds.outHeight)
-                        }
+                    decodeBoundsSampled { options ->
                         context.contentResolver.openInputStream(uri)?.use { stream: InputStream ->
                             BitmapFactory.decodeStream(stream, null, options)
-                        }?.let { return it }
-                    }
+                        }
+                    }?.let { return it }
                 } catch (_: Exception) {
                 }
             }
@@ -532,20 +525,24 @@ open class SonoraWidgetProvider : AppWidgetProvider() {
                     val bytes = ArtworkLoader(context.applicationContext)
                         .extractEmbeddedArtwork(song.uri.toUri())
                     if (bytes != null) {
-                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                        if (bounds.outWidth > 0 && bounds.outHeight > 0) {
-                            val options = BitmapFactory.Options().apply {
-                                inSampleSize = calculateSampleSize(bounds.outWidth, bounds.outHeight)
-                            }
+                        return decodeBoundsSampled { options ->
                             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-                                ?.let { return it }
                         }
                     }
                 } catch (_: Exception) {
                 }
             }
             return null
+        }
+
+        private inline fun decodeBoundsSampled(decode: (BitmapFactory.Options) -> Bitmap?): Bitmap? {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            decode(bounds)?.recycle()
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = calculateSampleSize(bounds.outWidth, bounds.outHeight)
+            }
+            return decode(options)
         }
 
         private fun calculateSampleSize(width: Int, height: Int): Int {

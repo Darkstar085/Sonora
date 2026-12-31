@@ -27,11 +27,11 @@ internal fun FavoriteLottieIcon(
     burstKey: Int,
     contentDescription: String?,
     tint: Color,
+    modifier: Modifier = Modifier,
     iconSize: Dp = 21.dp,
     lottieSize: Dp = 40.dp,
     speed: Float = 1f,
     onBurstFinished: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.fav))
     val lottieState = rememberLottieAnimatable()
