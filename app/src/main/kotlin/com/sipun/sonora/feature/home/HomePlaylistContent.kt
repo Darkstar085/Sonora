@@ -1,6 +1,7 @@
 package com.sipun.sonora.feature.home
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,8 +9,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,14 +26,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.font.FontWeight
+import com.sipun.sonora.ui.theme.ConcentricPillButton
+import com.sipun.sonora.ui.theme.PillVariant
+import com.sipun.sonora.ui.theme.SonoraHostedGlassDialog
+import com.sipun.sonora.ui.theme.rememberAlphaHairlineColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -181,30 +187,50 @@ internal fun PlaylistList(
     }
 
     playlistToDelete?.let { target ->
-        AlertDialog(
-            onDismissRequest = { playlistToDeleteId = null },
-            title = { Text(stringResource(R.string.delete_playlist_question)) },
-            text = { Text(stringResource(R.string.delete_playlist_message, target.name)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        preferences.deletePlaylist(target.id)
-                        playlistToDeleteId = null
-                        onRefresh()
-                    },
+        SonoraHostedGlassDialog(onDismiss = { playlistToDeleteId = null }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    stringResource(R.string.delete_playlist_question),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    stringResource(R.string.delete_playlist_message, target.name),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(
-                        stringResource(R.string.action_remove),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                    ConcentricPillButton(
+                        onClick = { playlistToDeleteId = null },
+                        variant = PillVariant.Neutral,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                    ConcentricPillButton(
+                        onClick = {
+                            preferences.deletePlaylist(target.id)
+                            playlistToDeleteId = null
+                            onRefresh()
+                        },
+                        variant = PillVariant.Primary,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.action_remove))
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { playlistToDeleteId = null }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
+            }
+        }
     }
 }
 
@@ -218,6 +244,7 @@ private fun PlaylistCard(
         onClick = onOpen,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(0.85.dp, rememberAlphaHairlineColor()),
     ) {
         Row(
             Modifier
@@ -272,26 +299,46 @@ private fun PlaylistCard(
 @Composable
 private fun CreatePlaylistDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.new_playlist)) },
-        text = {
+    SonoraHostedGlassDialog(onDismiss = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                stringResource(R.string.new_playlist),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 label = { Text(stringResource(R.string.playlist_name)) },
+                modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
-        },
-        confirmButton = {
-            TextButton(onClick = { onCreate(name) }, enabled = name.isNotBlank()) {
-                Text(stringResource(R.string.action_create))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ConcentricPillButton(
+                    onClick = onDismiss,
+                    variant = PillVariant.Neutral,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+                ConcentricPillButton(
+                    onClick = { onCreate(name) },
+                    enabled = name.isNotBlank(),
+                    variant = PillVariant.Primary,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.action_create))
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-    )
+        }
+    }
 }

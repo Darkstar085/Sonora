@@ -3,6 +3,7 @@ package com.sipun.sonora.feature.home
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,6 +61,7 @@ import com.sipun.sonora.player.PlayerController
 import com.sipun.sonora.player.PlayerState
 import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.accentGradientTint
+import com.sipun.sonora.ui.theme.rememberAlphaHairlineColor
 
 @Composable
 internal fun LibraryLottieCard(
@@ -92,6 +94,7 @@ internal fun LibraryLottieCard(
     Card(
         onClick = { if (nowPlayingSong != null) onOpenNowPlaying() },
         shape = RoundedCornerShape(28.dp),
+        border = BorderStroke(0.85.dp, rememberAlphaHairlineColor()),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),

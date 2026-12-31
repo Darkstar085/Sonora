@@ -26,6 +26,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -255,11 +256,16 @@ fun HomeScreen(
                     )
                 }
 
+                val homeBackdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight(),
                 ) {
+                    com.sipun.sonora.ui.theme.SonoraBackdropBox(
+                        backdrop = homeBackdrop,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
                     Column(
                         Modifier
                             .fillMaxSize()
@@ -320,26 +326,37 @@ fun HomeScreen(
                                 .fillMaxWidth(),
                         )
                     }
+                    }
 
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = pagerState.currentPage != 0 && playerState.currentSong != null,
-                        enter = fadeIn() + slideInVertically { it / 2 },
-                        exit = fadeOut() + slideOutVertically { it / 2 },
+                    Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(bottom = 10.dp)
                             .zIndex(2f),
                     ) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.BottomCenter,
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            com.sipun.sonora.ui.theme.LocalGlassBackdrop provides homeBackdrop,
+                            com.sipun.sonora.ui.theme.LocalInsideGlassBackdrop provides false,
                         ) {
-                            SonoraMiniPlayer(
-                                playerController = playerController,
-                                onOpenNowPlaying = onOpenNowPlaying,
-                            )
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = pagerState.currentPage != 0 && playerState.currentSong != null,
+                                enter = fadeIn() + slideInVertically { it / 2 },
+                                exit = fadeOut() + slideOutVertically { it / 2 },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .padding(bottom = 10.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.BottomCenter,
+                                ) {
+                                    SonoraMiniPlayer(
+                                        playerController = playerController,
+                                        onOpenNowPlaying = onOpenNowPlaying,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -385,11 +402,12 @@ private fun HomeTopTabStrip(
                     modifier = Modifier
                         .width(40.dp)
                         .height(3.dp)
+                        .clip(CircleShape)
                         .background(
                             brush = if (selected) {
                                 LocalAccentBrush.current
                             } else {
-                                SolidColor(MaterialTheme.colorScheme.surfaceVariant)
+                                SolidColor(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
                             }
                         ),
                 )

@@ -1,6 +1,8 @@
 package com.sipun.sonora.feature.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -57,6 +59,7 @@ import com.sipun.sonora.ui.components.SongMoreButton
 import com.sipun.sonora.ui.theme.BrushScriptFont
 import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.classifyWindowLayout
+import com.sipun.sonora.ui.theme.rememberAlphaHairlineColor
 
 @Composable
 internal fun Overview(
@@ -165,73 +168,76 @@ internal fun Overview(
                     contentPadding = PaddingValues(top = 10.dp),
                 ) {
                     items(recentlyAdded.take(10), key = { it.id }) { song ->
-                        Box(Modifier.width(recentCardWidth)) {
-                            Card(
-                                onClick = { player.playQueue(songs, songs.indexOf(song)); open() },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(20.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                ),
-                            ) {
-                                Column(Modifier.padding(10.dp)) {
-                                    Box {
-                                        Artwork(
-                                            song,
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .aspectRatio(1f)
-                                                .clip(RoundedCornerShape(16.dp)),
+                        Card(
+                            onClick = { player.playQueue(songs, songs.indexOf(song)); open() },
+                            modifier = Modifier.width(recentCardWidth),
+                            shape = RoundedCornerShape(20.dp),
+                            border = BorderStroke(0.85.dp, rememberAlphaHairlineColor()),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ),
+                        ) {
+                            Column(Modifier.padding(10.dp)) {
+                                Box {
+                                    Artwork(
+                                        song,
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(16.dp)),
+                                    )
+                                    SongMoreButton(
+                                        song = song,
+                                        preferences = preferences,
+                                        playerController = player,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.84f))
+                                            .border(0.75.dp, rememberAlphaHairlineColor(), CircleShape),
+                                        onOpenAlbum = openAlbum,
+                                        onOpenArtist = openArtist,
+                                    )
+                                    FilledIconButton(
+                                        onClick = {
+                                            player.playQueue(songs, songs.indexOf(song))
+                                            open()
+                                        },
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(8.dp)
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(LocalAccentBrush.current),
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = Color.Transparent,
+                                            contentColor = Color.White,
+                                        ),
+                                    ) {
+                                        Icon(
+                                            Icons.Default.PlayArrow,
+                                            contentDescription = stringResource(R.string.playback_play),
+                                            modifier = Modifier.size(24.dp),
+                                            tint = Color.White,
                                         )
-                                        FilledIconButton(
-                                            onClick = {
-                                                player.playQueue(songs, songs.indexOf(song))
-                                                open()
-                                            },
-                                            modifier = Modifier
-                                                .align(Alignment.BottomEnd)
-                                                .padding(8.dp)
-                                                .size(38.dp)
-                                                .clip(CircleShape)
-                                                .background(LocalAccentBrush.current),
-                                            colors = IconButtonDefaults.filledIconButtonColors(
-                                                containerColor = Color.Transparent,
-                                                contentColor = Color.White,
-                                            ),
-                                        ) {
-                                            Icon(
-                                                Icons.Default.PlayArrow,
-                                                contentDescription = stringResource(R.string.playback_play),
-                                                modifier = Modifier.size(24.dp),
-                                                tint = Color.White,
-                                            )
-                                        }
                                     }
-                                    Text(
-                                        song.title,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(top = 10.dp),
-                                    )
-                                    Text(
-                                        song.artist,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
                                 }
+                                Text(
+                                    song.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 10.dp),
+                                )
+                                Text(
+                                    song.artist,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
-                            SongMoreButton(
-                                song = song,
-                                preferences = preferences,
-                                playerController = player,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(4.dp),
-                                onOpenAlbum = openAlbum,
-                                onOpenArtist = openArtist,
-                            )
                         }
                     }
                 }
@@ -260,6 +266,7 @@ internal fun Overview(
                                         Card(
                                             modifier = Modifier.weight(1f),
                                             shape = RoundedCornerShape(20.dp),
+                                            border = BorderStroke(0.85.dp, rememberAlphaHairlineColor()),
                                             colors = CardDefaults.cardColors(
                                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                             ),
@@ -290,6 +297,7 @@ internal fun Overview(
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(22.dp),
+                            border = BorderStroke(0.85.dp, rememberAlphaHairlineColor()),
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             ),
@@ -333,6 +341,7 @@ private fun OverviewStatsRowCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(0.85.dp, rememberAlphaHairlineColor()),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
@@ -398,6 +407,7 @@ private fun OverviewStatsGridCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(26.dp),
+        border = BorderStroke(0.85.dp, rememberAlphaHairlineColor()),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),

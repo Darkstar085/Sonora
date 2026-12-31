@@ -1,6 +1,8 @@
 package com.sipun.sonora.feature.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -58,6 +60,7 @@ import com.sipun.sonora.ui.components.SongSortButton
 import com.sipun.sonora.ui.theme.SonoraWidthClass
 import com.sipun.sonora.ui.theme.accentGradientTint
 import com.sipun.sonora.ui.theme.classifyWindowLayout
+import com.sipun.sonora.ui.theme.rememberAlphaHairlineColor
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 
 @Composable
@@ -92,6 +95,7 @@ internal fun SongList(
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     SongListHeader(
+                        songCount = sortedSongs.size,
                         sortOption = sortOption,
                         onShuffle = { player.playQueueShuffled(sortedSongs) },
                         onOptionSelected = { option ->
@@ -128,6 +132,7 @@ internal fun SongList(
             ) {
                 item {
                     SongListHeader(
+                        songCount = sortedSongs.size,
                         sortOption = sortOption,
                         onShuffle = { player.playQueueShuffled(sortedSongs) },
                         onOptionSelected = { option ->
@@ -160,28 +165,38 @@ internal fun SongList(
 
 @Composable
 private fun SongListHeader(
+    songCount: Int,
     sortOption: SongSortOption,
     onShuffle: () -> Unit,
     onOptionSelected: (SongSortOption) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onShuffle) {
-            Icon(
-                Icons.Default.Shuffle,
-                contentDescription = stringResource(R.string.action_shuffle_songs),
-                tint = Color.White,
-                modifier = Modifier.accentGradientTint()
+        Text(
+            text = songCountLabel(songCount),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onShuffle) {
+                Icon(
+                    Icons.Default.Shuffle,
+                    contentDescription = stringResource(R.string.action_shuffle_songs),
+                    tint = Color.White,
+                    modifier = Modifier.accentGradientTint()
+                )
+            }
+            SongSortButton(
+                scope = SongSortScope.SONGS,
+                currentOption = sortOption,
+                onOptionSelected = onOptionSelected,
             )
         }
-        SongSortButton(
-            scope = SongSortScope.SONGS,
-            currentOption = sortOption,
-            onOptionSelected = onOptionSelected,
-        )
     }
 }
 
@@ -293,6 +308,7 @@ private fun SongCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(0.85.dp, rememberAlphaHairlineColor()),
     ) {
         Row(
             Modifier
@@ -374,6 +390,7 @@ internal fun AlbumList(songs: List<Song>, openAlbum: (String) -> Unit) {
                     onClick = { openAlbum(albumTitle) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(0.85.dp, rememberAlphaHairlineColor()),
                 ) {
                     Column(
                         Modifier
@@ -446,6 +463,7 @@ internal fun ArtistList(songs: List<Song>, openArtist: (String) -> Unit) {
                     onClick = { openArtist(artistTitle) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(0.85.dp, rememberAlphaHairlineColor()),
                 ) {
                     Column(
                         Modifier
@@ -495,10 +513,12 @@ internal fun ArtistList(songs: List<Song>, openArtist: (String) -> Unit) {
 
 @Composable
 internal fun Artwork(song: Song, modifier: Modifier) {
+    val shape = RoundedCornerShape(16.dp)
     Box(
         modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(0.75.dp, rememberAlphaHairlineColor(), shape),
         contentAlignment = Alignment.Center,
     ) {
         SongArtworkImage(

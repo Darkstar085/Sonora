@@ -34,6 +34,10 @@
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>
     </plurals>
+    <plurals name="album_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
     <string name="album_title">Album</string>
     <string name="artist_title">Artist</string>
     <string name="various_artists">Various Artists</string>

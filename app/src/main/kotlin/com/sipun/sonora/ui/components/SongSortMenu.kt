@@ -1,8 +1,10 @@
 package com.sipun.sonora.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -27,7 +30,6 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,9 +44,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.sipun.sonora.ui.theme.ConcentricPillButton
+import com.sipun.sonora.ui.theme.PillVariant
 import com.sipun.sonora.R
 import com.sipun.sonora.domain.Song
 import com.sipun.sonora.feature.sorting.SongSortOption
@@ -263,32 +268,47 @@ fun SongCollectionControls(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 12.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+            .padding(top = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = { playerController.playQueueShuffled(songs); onOpenNowPlaying() }) {
-            Icon(
-                Icons.Default.Shuffle,
-                contentDescription = stringResource(R.string.playback_shuffle),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.accentGradientTint()
-            )
-        }
-        FilledIconButton(
+        ConcentricPillButton(
             onClick = { playerController.playQueue(songs); onOpenNowPlaying() },
-            colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
+            variant = PillVariant.Primary,
+            modifier = Modifier.weight(1f),
         ) {
             Icon(
                 Icons.Default.PlayArrow,
-                contentDescription = stringResource(R.string.playback_play),
-                modifier = Modifier.size(28.dp),
-                tint = Color.White,
+                contentDescription = null,
+                modifier = Modifier.size(19.dp),
             )
+            Text(stringResource(R.string.playback_play))
         }
-        SongSortButton(scope, currentOption, onOptionSelected)
+        ConcentricPillButton(
+            onClick = { playerController.playQueueShuffled(songs); onOpenNowPlaying() },
+            variant = PillVariant.Tonal,
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(
+                Icons.Default.Shuffle,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(stringResource(R.string.playback_shuffle))
+        }
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), CircleShape)
+                .border(
+                    0.85.dp,
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                    CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            SongSortButton(scope, currentOption, onOptionSelected)
+        }
     }
 }
