@@ -114,6 +114,39 @@ def split_messages(lines, max_chars=3300):
     return chunks
 
 
+SKIP_COMMIT_PREFIXES = (
+    "chore(badge):",
+    "chore(release):",
+    "ci(badge):",
+)
+SKIP_TEXT_PREFIXES = (
+    "prepare sonora",
+    "prepare release",
+    "update apk download badge",
+    "update badge",
+    "commit generated download json",
+    "bump version",
+    "release v",
+)
+SKIP_TEXT_CONTAINS = (
+    "apk download badge",
+    "prepare sonora",
+    "prepare release",
+    "generated download json",
+)
+
+
+def should_skip_changelog(commit_or_text, text=None):
+    lower_commit = commit_or_text.strip().lower()
+    if lower_commit.startswith(SKIP_COMMIT_PREFIXES):
+        return True
+    candidate = (commit_or_text if text is None else text).strip().lower()
+    return (
+        candidate.startswith(SKIP_TEXT_PREFIXES)
+        or any(phrase in candidate for phrase in SKIP_TEXT_CONTAINS)
+    )
+
+
 def notes():
     version, tag, _ = version_info()
     previous, previous_tag = previous_version(exclude_tag=tag)
@@ -124,13 +157,12 @@ def notes():
         ["git", "log", range_value, "--no-merges", "--pretty=format:%s"]
     ).splitlines()
 
-    skip_prefixes = ("prepare sonora", "update apk download badge", "commit generated download json")
     seen = set()
     for commit in commits:
         if ":" not in commit:
             continue
         text = commit.split(":", 1)[1].strip()
-        if not text or text in seen or text.lower().startswith(skip_prefixes):
+        if not text or text in seen or should_skip_changelog(commit, text):
             continue
         seen.add(text)
         release_notes.append(f"- {text[:1].upper()}{text[1:]}")
@@ -248,13 +280,12 @@ def notify():
 
     notes_path = Path("RELEASE_NOTES.md")
     bullets = []
-    skip_prefixes = ("prepare sonora", "update apk download badge", "commit generated download json")
     if notes_path.is_file():
         for line in notes_path.read_text(encoding="utf-8").splitlines():
             stripped = line.strip()
             if stripped.startswith("- "):
                 item = stripped[2:].strip()
-                if item.lower().startswith(skip_prefixes):
+                if should_skip_changelog(item):
                     continue
                 bullets.append(f"• {html.escape(item)}")
 
