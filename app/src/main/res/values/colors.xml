@@ -2,10 +2,15 @@
 <resources>
     <color name="sonora_launcher_white">#FFFFFFFF</color>
 
-    <!-- Material 3 Widget Colors - Light (Semi-transparent 85%) -->
-    <color name="widget_m3_surface_container">#D9F3EDF7</color>
-    <color name="widget_m3_on_surface">#1D1B20</color>
-    <color name="widget_m3_on_surface_variant">#49454F</color>
-    <color name="widget_m3_primary">#6750A4</color>
-    <color name="widget_m3_primary_container">#EADDFF</color>
+    <!-- Split Frost Widget Colors - Light -->
+    <color name="widget_m3_surface_container">#D9FFFFFF</color>
+    <color name="widget_glass_surface_end">#BFF1F5F9</color>
+    <color name="widget_glass_border">#E8FFFFFF</color>
+    <color name="widget_glass_inner_fill">#120F172A</color>
+    <color name="widget_glass_inner_border">#1A0F172A</color>
+    <color name="widget_glass_track">#1F0F172A</color>
+    <color name="widget_m3_on_surface">#FF0F172A</color>
+    <color name="widget_m3_on_surface_variant">#A80F172A</color>
+    <color name="widget_m3_primary">#FF2196F3</color>
+    <color name="widget_m3_primary_container">#1F2196F3</color>
 </resources>

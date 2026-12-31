@@ -150,6 +150,36 @@ class UpdateAndWidgetInstrumentedTest {
     }
 
     @Test
+    fun widgetLayouts_inflateAllThreeArtworkGlassSizes() {
+        val inflater = android.view.LayoutInflater.from(context)
+
+        val root4x2 = inflater.inflate(R.layout.widget_sonora_4x2, null)
+        assertNotNull(root4x2.findViewById(R.id.widget_backdrop_image))
+        assertNotNull(root4x2.findViewById(R.id.widget_artwork))
+        assertNotNull(root4x2.findViewById(R.id.widget_btn_favorite))
+        assertNotNull(root4x2.findViewById(R.id.widget_btn_shuffle))
+        assertNotNull(root4x2.findViewById(R.id.widget_btn_repeat))
+        assertNotNull(root4x2.findViewById(R.id.widget_btn_play_pause_container))
+        assertNotNull(root4x2.findViewById(R.id.widget_progress))
+        assertEquals(
+            context.getString(R.string.widget_default_title),
+            root4x2.findViewById<android.widget.TextView>(R.id.widget_song_title).text.toString(),
+        )
+
+        val root4x1 = inflater.inflate(R.layout.widget_sonora_4x1, null)
+        assertNotNull(root4x1.findViewById(R.id.widget_backdrop_image))
+        assertNotNull(root4x1.findViewById(R.id.widget_artwork))
+        assertNotNull(root4x1.findViewById(R.id.widget_btn_prev))
+        assertNotNull(root4x1.findViewById(R.id.widget_btn_play_pause_container))
+        assertNotNull(root4x1.findViewById(R.id.widget_btn_next))
+
+        val root2x2 = inflater.inflate(R.layout.widget_sonora_2x2, null)
+        assertNotNull(root2x2.findViewById(R.id.widget_backdrop_image))
+        assertNotNull(root2x2.findViewById(R.id.widget_btn_play_pause_container))
+        assertNotNull(root2x2.findViewById(R.id.widget_progress))
+    }
+
+    @Test
     fun sonoraRoute_encodesPercentSignsForSingleDecode() {
         val albumName = "Night Drive (100%)"
         val route = SonoraRoute.Album.createRoute(albumName)

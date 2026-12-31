@@ -405,10 +405,14 @@
     <string name="update_notification_failed_message">Please try downloading the update again.</string>
 
     <!-- Home Screen Widget -->
-    <string name="widget_name_4x2">Sonora Music (4x2)</string>
-    <string name="widget_description_4x2">Material 3 music player widget with playback controls and track details.</string>
-    <string name="widget_default_title">Sonora Music</string>
-    <string name="widget_default_subtitle">No song playing</string>
+    <string name="widget_name_4x2">Sonora Glass (4x2)</string>
+    <string name="widget_description_4x2">Artwork-tinted frosted glass player with favorite, repeat, shuffle, and progress controls.</string>
+    <string name="widget_name_4x1">Sonora Bar (4x1)</string>
+    <string name="widget_description_4x1">Slim frosted glass bar with progress tide fill and quick playback controls.</string>
+    <string name="widget_name_2x2">Sonora Card (2x2)</string>
+    <string name="widget_description_2x2">Compact square artwork widget with play button and progress bar.</string>
+    <string name="widget_default_title">Ready to play</string>
+    <string name="widget_default_subtitle">Tap play to resume</string>
     <string name="widget_time_placeholder" translatable="false">0:00</string>
 
     <!-- Common Actions -->

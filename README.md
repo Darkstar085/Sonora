@@ -87,7 +87,7 @@ A local-first, privacy-friendly music player for Android, built around your loca
 - Resume playback after transient audio-focus interruptions, including phone calls
 - Now Playing seek bar with tactile thumb lift and compact audio format badges
 - Mini player with full-height feathered progress tide
-- Media notification and a 4×2 home-screen widget with artwork and playback controls
+- Media notification and 4×2, 4×1, and 2×2 artwork-tinted frosted glass home-screen widgets
 - Open audio files directly from compatible file managers
 
 ### Lyrics
