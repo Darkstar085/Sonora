@@ -143,10 +143,13 @@ internal fun CollectionDetailScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             SonoraBackdropBox(
                 backdrop = backdrop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(backgroundColor),
+                modifier = Modifier.fillMaxSize(),
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(backgroundColor),
+                )
                 if (animatedGlow.alpha > 0.01f) {
                     Box(
                         modifier = Modifier

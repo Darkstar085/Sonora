@@ -2,6 +2,7 @@ package com.sipun.sonora
 
 import android.content.Context
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -1173,5 +1174,38 @@ class SonoraComposeUiTest {
         composeRule.mainClock.advanceTimeBy(1_600L)
         composeRule.waitUntil(timeoutMillis = 5_000L) { !open.value }
         assertTrue("Expected single favorite toggle, got $toggleCount", toggleCount == 1)
+    }
+
+    @Test
+    fun songSortButton_usesFloatingGlassMenuAcrossScopes() {
+        var selected: com.sipun.sonora.feature.sorting.SongSortOption? = null
+        composeRule.setContent {
+            SonoraTheme {
+                val overlayHost = androidx.compose.runtime.remember {
+                    com.sipun.sonora.ui.theme.GlassOverlayHost()
+                }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.sipun.sonora.ui.theme.LocalGlassOverlayHost provides overlayHost,
+                ) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                        com.sipun.sonora.ui.components.SongSortButton(
+                            scope = com.sipun.sonora.feature.sorting.SongSortScope.ALBUM,
+                            currentOption = com.sipun.sonora.feature.sorting.SongSortOption.TITLE_ASC,
+                            onOptionSelected = { selected = it },
+                        )
+                        overlayHost.content?.invoke()
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.sort_songs)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(context.getString(R.string.sort_by)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.sort_recently_added)).performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000L) {
+            selected == com.sipun.sonora.feature.sorting.SongSortOption.RECENTLY_ADDED
+        }
+        assertTrue(selected == com.sipun.sonora.feature.sorting.SongSortOption.RECENTLY_ADDED)
     }
 }

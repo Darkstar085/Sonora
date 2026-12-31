@@ -41,6 +41,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -136,6 +138,7 @@ data class SonoraMenuItem(
     val subtitle: String? = null,
     val destructive: Boolean = false,
     val dividerAbove: Boolean = false,
+    val selected: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -389,6 +392,8 @@ fun SonoraFloatingGlassMenu(
     modifier: Modifier = Modifier,
     topPadding: Dp = 84.dp,
     anchorRect: Rect? = null,
+    headerTitle: String? = null,
+    headerIcon: ImageVector? = null,
 ) {
     val isDark = isDarkUi()
     val density = LocalDensity.current
@@ -529,6 +534,40 @@ fun SonoraFloatingGlassMenu(
                         .verticalScroll(rememberScrollState())
                         .padding(vertical = 10.dp),
                 ) {
+                    if (!headerTitle.isNullOrBlank()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (headerIcon != null) {
+                                Icon(
+                                    imageVector = headerIcon,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                            }
+                            Text(
+                                text = headerTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 4.dp)
+                                .height(0.75.dp)
+                                .background(dividerColor),
+                        )
+                    }
                     if (quickActions.isNotEmpty()) {
                         Row(
                             modifier = Modifier
@@ -627,22 +666,33 @@ fun SonoraFloatingGlassMenu(
                                     .background(dividerColor),
                             )
                         }
-                        val rowColor = if (item.destructive) {
-                            MaterialTheme.colorScheme.error
+                        val rowColor = when {
+                            item.destructive -> MaterialTheme.colorScheme.error
+                            item.selected -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.onSurface
+                        }
+                        val rowBg = if (item.selected) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.12f)
                         } else {
-                            MaterialTheme.colorScheme.onSurface
+                            Color.Transparent
                         }
                         val rowInteraction = remember { MutableInteractionSource() }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .padding(horizontal = if (item.selected) 8.dp else 0.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(rowBg, RoundedCornerShape(14.dp))
                                 .sonoraPressScale(rowInteraction, 0.97f)
                                 .clickable(
                                     interactionSource = rowInteraction,
                                     indication = ripple(),
                                     onClick = { animateDismiss(item.onClick) },
                                 )
-                                .padding(horizontal = 18.dp, vertical = 12.dp),
+                                .padding(
+                                    horizontal = if (item.selected) 10.dp else 18.dp,
+                                    vertical = 12.dp,
+                                ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -656,7 +706,7 @@ fun SonoraFloatingGlassMenu(
                                 Text(
                                     text = item.label,
                                     style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Medium,
                                     color = rowColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -670,6 +720,15 @@ fun SonoraFloatingGlassMenu(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
+                            }
+                            if (item.selected) {
+                                Spacer(Modifier.width(10.dp))
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
                         }
                     }
