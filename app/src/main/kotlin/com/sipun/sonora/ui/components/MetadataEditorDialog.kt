@@ -18,13 +18,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.font.FontWeight
+import com.sipun.sonora.ui.theme.ConcentricPillButton
+import com.sipun.sonora.ui.theme.PillVariant
+import com.sipun.sonora.ui.theme.SonoraHostedGlassDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -159,7 +163,7 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
                     genre = genre.ifBlank { null },
                     year = year.toIntOrNull(),
                     trackNumber = track.toIntOrNull(),
-                    albumArtUri = if (artworkChanged && artworkUri == null) null else song.albumArtUri,
+                    albumArtUri = if (artworkChanged) null else song.albumArtUri,
                 )
             )
             AndroidMusicRepository.notifyMetadataChanged()
@@ -198,155 +202,189 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
         }
     }
 
-    AlertDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text(stringResource(R.string.edit_metadata)) },
-        text = {
-            LazyColumn(
-                modifier = Modifier.heightIn(max = 620.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+    val errorMessage = error ?: fallbackErrorClassName?.let {
+        stringResource(R.string.metadata_error_saving_prefix, it)
+    }
+    if (errorMessage != null) {
+        SonoraHostedGlassDialog(
+            onDismiss = {
+                error = null
+                fallbackErrorClassName = null
+            },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item {
-                    val preview: Any? = when {
-                        artworkChanged -> artworkUri ?: embeddedArtwork
-                        embeddedArtwork != null -> embeddedArtwork
-                        else -> null
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.metadata_artwork))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (preview != null) {
-                                AsyncImage(
-                                    model = preview,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(84.dp),
-                                    contentScale = ContentScale.Crop,
-                                )
-                            } else {
-                                Icon(
-                                    Icons.Default.Album,
-                                    null,
-                                    modifier = Modifier
-                                        .size(84.dp)
-                                        .accentGradientTint()
-                                )
-                            }
-                            Column(Modifier.padding(start = 12.dp)) {
-                                Button(onClick = { picker.launch("image/*") }) {
-                                    Icon(Icons.Default.Edit, null)
-                                    Text(
-                                        if (preview == null) stringResource(R.string.metadata_add_artwork)
-                                        else stringResource(R.string.metadata_change_artwork),
-                                        modifier = Modifier.padding(start = 6.dp),
+                Text(
+                    stringResource(R.string.metadata_save_failed, "").trimEnd(':', ' '),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    errorMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                ConcentricPillButton(
+                    onClick = {
+                        error = null
+                        fallbackErrorClassName = null
+                    },
+                    variant = PillVariant.Tonal,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.action_ok))
+                }
+            }
+        }
+    } else {
+        SonoraHostedGlassDialog(
+            onDismiss = { if (!saving) onDismiss() },
+            dismissOnBackdropClick = !saving,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    stringResource(R.string.edit_metadata),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 460.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    item {
+                        val preview: Any? = when {
+                            artworkChanged -> artworkUri ?: embeddedArtwork
+                            embeddedArtwork != null -> embeddedArtwork
+                            else -> null
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.metadata_artwork))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (preview != null) {
+                                    AsyncImage(
+                                        model = preview,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(84.dp),
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Default.Album,
+                                        null,
+                                        modifier = Modifier
+                                            .size(84.dp)
+                                            .accentGradientTint()
                                     )
                                 }
-                                if (preview != null) {
-                                    TextButton(onClick = {
-                                        artworkUri = null
-                                        embeddedArtwork = null
-                                        artworkChanged = true
-                                    }) {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            null,
-                                            modifier = Modifier.accentGradientTint()
+                                Column(Modifier.padding(start = 12.dp)) {
+                                    Button(onClick = { picker.launch("image/*") }) {
+                                        Icon(Icons.Default.Edit, null)
+                                        Text(
+                                            if (preview == null) stringResource(R.string.metadata_add_artwork)
+                                            else stringResource(R.string.metadata_change_artwork),
+                                            modifier = Modifier.padding(start = 6.dp),
                                         )
-                                        Text(stringResource(R.string.metadata_remove_artwork))
+                                    }
+                                    if (preview != null) {
+                                        TextButton(onClick = {
+                                            artworkUri = null
+                                            embeddedArtwork = null
+                                            artworkChanged = true
+                                        }) {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                null,
+                                                modifier = Modifier.accentGradientTint()
+                                            )
+                                            Text(stringResource(R.string.metadata_remove_artwork))
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                fun field(
-                    label: Int,
-                    value: String,
-                    update: (String) -> Unit,
-                    singleLine: Boolean = true
-                ) {
-                    item {
-                        OutlinedTextField(
-                            value = value,
-                            onValueChange = update,
-                            label = { Text(stringResource(label)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = singleLine,
-                        )
-                    }
-                }
-
-                field(R.string.metadata_title, title, { title = it })
-                field(R.string.metadata_artist, artist, { artist = it })
-                field(R.string.metadata_album, album, { album = it })
-                field(R.string.metadata_album_artist, albumArtist, { albumArtist = it })
-                field(R.string.metadata_genre, genre, { genre = it })
-                field(R.string.metadata_year, year, { year = it.filter(Char::isDigit).take(4) })
-                field(R.string.metadata_track, track, { track = it.filter(Char::isDigit).take(3) })
-                field(R.string.metadata_disc, disc, { disc = it.filter(Char::isDigit).take(3) })
-                field(R.string.metadata_composer, composer, { composer = it })
-                field(R.string.metadata_grouping, grouping, { grouping = it })
-                field(R.string.metadata_copyright, copyright, { copyright = it })
-                field(R.string.metadata_bpm, bpm, { bpm = it.filter(Char::isDigit).take(4) })
-                field(R.string.metadata_comment, comment, { comment = it }, false)
-                field(R.string.metadata_lyrics, lyrics, { lyrics = it }, false)
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = !saving && !loading && title.isNotBlank(),
-                onClick = {
-                    saving = true
-                    val managementIntent = AudioMetadataEditor.getMediaManagementIntent(context)
-                    if (managementIntent != null) {
-                        mediaManagementLauncher.launch(managementIntent)
-                    } else {
-                        val sender = AudioMetadataEditor.getWriteRequestIntentSender(
-                            context,
-                            song.uri.toUri(),
-                        )
-                        if (sender != null) {
-                            writeAccessLauncher.launch(
-                                IntentSenderRequest.Builder(sender).build(),
+                    fun field(
+                        label: Int,
+                        value: String,
+                        update: (String) -> Unit,
+                        singleLine: Boolean = true
+                    ) {
+                        item {
+                            OutlinedTextField(
+                                value = value,
+                                onValueChange = update,
+                                label = { Text(stringResource(label)) },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = singleLine,
                             )
-                        } else {
-                            saveRequest++
                         }
                     }
-                },
-            ) {
-                if (saving) CircularProgressIndicator(Modifier.size(18.dp))
-                else Text(stringResource(R.string.metadata_save))
-            }
-        },
-        dismissButton = {
-            TextButton(enabled = !saving, onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-    )
 
-    val errorMessage = error ?: fallbackErrorClassName?.let {
-        stringResource(R.string.metadata_error_saving_prefix, it)
-    }
-    errorMessage?.let { message ->
-        AlertDialog(
-            onDismissRequest = {
-                error = null
-                fallbackErrorClassName = null
-            },
-            title = { Text(stringResource(R.string.metadata_save_failed, "").trimEnd(':', ' ')) },
-            text = { Text(message) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        error = null
-                        fallbackErrorClassName = null
-                    },
-                ) {
-                    Text(stringResource(R.string.action_ok))
+                    field(R.string.metadata_title, title, { title = it })
+                    field(R.string.metadata_artist, artist, { artist = it })
+                    field(R.string.metadata_album, album, { album = it })
+                    field(R.string.metadata_album_artist, albumArtist, { albumArtist = it })
+                    field(R.string.metadata_genre, genre, { genre = it })
+                    field(R.string.metadata_year, year, { year = it.filter(Char::isDigit).take(4) })
+                    field(R.string.metadata_track, track, { track = it.filter(Char::isDigit).take(3) })
+                    field(R.string.metadata_disc, disc, { disc = it.filter(Char::isDigit).take(3) })
+                    field(R.string.metadata_composer, composer, { composer = it })
+                    field(R.string.metadata_grouping, grouping, { grouping = it })
+                    field(R.string.metadata_copyright, copyright, { copyright = it })
+                    field(R.string.metadata_bpm, bpm, { bpm = it.filter(Char::isDigit).take(4) })
+                    field(R.string.metadata_comment, comment, { comment = it }, false)
+                    field(R.string.metadata_lyrics, lyrics, { lyrics = it }, false)
                 }
-            },
-        )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ConcentricPillButton(
+                        onClick = onDismiss,
+                        enabled = !saving,
+                        variant = PillVariant.Neutral,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                    ConcentricPillButton(
+                        onClick = {
+                            saving = true
+                            val sender = AudioMetadataEditor.getWriteRequestIntentSender(
+                                context,
+                                song.uri.toUri(),
+                            )
+                            if (sender != null) {
+                                writeAccessLauncher.launch(
+                                    IntentSenderRequest.Builder(sender).build(),
+                                )
+                            } else {
+                                saveRequest++
+                            }
+                        },
+                        enabled = !saving && !loading && title.isNotBlank(),
+                        variant = PillVariant.Primary,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        if (saving) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary)
+                        else Text(stringResource(R.string.metadata_save))
+                    }
+                }
+            }
+        }
     }
 }

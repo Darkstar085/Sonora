@@ -58,7 +58,6 @@ import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.sipun.sonora.R
 import com.sipun.sonora.ui.theme.ConcentricPillButton
-import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.PillVariant
 import com.sipun.sonora.ui.theme.SonoraGlassBottomSheet
 import com.sipun.sonora.ui.theme.isDarkUi
@@ -430,24 +429,14 @@ private fun AboutRowDivider(color: Color) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 72.dp, end = 14.dp)
+            .padding(start = 70.dp, end = 14.dp)
             .height(0.75.dp)
             .background(color),
     )
 }
 
 @Composable
-private fun AboutIconTile(icon: ImageVector) {
-    Box(
-        modifier = Modifier
-            .size(46.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(LocalAccentBrush.current),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
-    }
-}
+private fun AboutIconTile(icon: ImageVector) = SettingsIconTile(icon = icon)
 
 private fun openExternalUri(context: Context, uri: String) {
     runCatching {

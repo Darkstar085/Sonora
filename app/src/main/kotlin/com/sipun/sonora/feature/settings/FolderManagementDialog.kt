@@ -3,6 +3,7 @@ package com.sipun.sonora.feature.settings
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,11 +22,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,12 +38,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sipun.sonora.R
 import com.sipun.sonora.data.media.AndroidMusicRepository
 import com.sipun.sonora.data.preferences.LibraryPreferences
+import com.sipun.sonora.ui.theme.ConcentricPillButton
+import com.sipun.sonora.ui.theme.PillVariant
+import com.sipun.sonora.ui.theme.SonoraGlassDialogOverlay
+import com.sipun.sonora.ui.theme.SonoraSwitch
 import com.sipun.sonora.ui.theme.accentGradientTint
+import com.sipun.sonora.ui.theme.rememberAlphaHairlineColor
+import com.sipun.sonora.ui.theme.rememberGlassInnerColor
 
 @Composable
 internal fun FolderManagementDialog(
@@ -78,7 +84,7 @@ internal fun FolderManagementDialog(
             } catch (_: Exception) {
             }
             val rawPath = android.net.Uri.decode(it.path ?: it.toString())
-            val cleanPath = rawPath.substringAfterLast("primary:", "").ifBlank { rawPath }
+            val cleanPath = normalizeDocumentTreePath(rawPath)
             if (cleanPath.isNotBlank()) {
                 preferences.addExcludedFolder(cleanPath)
                 excludedFolders = preferences.excludedFolders()
@@ -87,19 +93,24 @@ internal fun FolderManagementDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 0.dp,
-        title = {
-            Text(stringResource(R.string.settings_excluded_folders))
-        },
-        text = {
+    SonoraGlassDialogOverlay(onDismiss = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_excluded_folders),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp)
+                    .heightIn(max = 400.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -153,8 +164,8 @@ internal fun FolderManagementDialog(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 320.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                            .heightIn(max = 300.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(allFolders, key = { it }) { folder ->
                             val isExcluded = folder in excludedFolders
@@ -163,8 +174,9 @@ internal fun FolderManagementDialog(
                                 folder.removePrefix("/storage/emulated/0/").trimStart('/')
 
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                shape = RoundedCornerShape(16.dp),
+                                color = rememberGlassInnerColor(),
+                                border = BorderStroke(0.85.dp, rememberAlphaHairlineColor()),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -173,24 +185,7 @@ internal fun FolderManagementDialog(
                                         .padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .background(
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                                RoundedCornerShape(10.dp)
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Folder,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier
-                                                .size(20.dp)
-                                                .accentGradientTint()
-                                        )
-                                    }
+                                    SettingsIconTile(icon = Icons.Default.Folder)
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column(
                                         modifier = Modifier.weight(1f)
@@ -202,16 +197,18 @@ internal fun FolderManagementDialog(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        Text(
-                                            text = displayPath,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        if (!displayPath.equals(folderName, ignoreCase = true)) {
+                                            Text(
+                                                text = displayPath,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Switch(
+                                    SonoraSwitch(
                                         checked = isExcluded,
                                         onCheckedChange = { checked ->
                                             if (checked) preferences.addExcludedFolder(folder)
@@ -226,13 +223,28 @@ internal fun FolderManagementDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onDismiss
+
+            ConcentricPillButton(
+                onClick = onDismiss,
+                variant = PillVariant.Tonal,
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.action_done))
             }
         }
-    )
+    }
+}
+
+internal fun normalizeDocumentTreePath(rawPath: String): String {
+    val treePart = rawPath.substringAfterLast("/tree/", rawPath).trimStart('/')
+    val colonIdx = treePart.indexOf(':')
+    if (colonIdx <= 0) return rawPath.trimEnd('/')
+    val volume = treePart.substring(0, colonIdx)
+    val rel = treePart.substring(colonIdx + 1).trim('/')
+    val base = if (volume.equals("primary", ignoreCase = true)) {
+        "/storage/emulated/0"
+    } else {
+        "/storage/$volume"
+    }
+    return if (rel.isEmpty()) base else "$base/$rel"
 }

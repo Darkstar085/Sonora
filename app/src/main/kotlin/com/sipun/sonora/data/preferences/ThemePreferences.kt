@@ -71,6 +71,26 @@ class ThemePreferences private constructor(context: Context) {
         MutableStateFlow(preferences.getInt(KEY_CUSTOM_GRADIENT_END, 0xFF4A00E0.toInt()))
     val customGradientEnd: StateFlow<Int> = _customGradientEnd.asStateFlow()
 
+    private val _liquidGlass = MutableStateFlow(preferences.getBoolean(KEY_LIQUID_GLASS, true))
+    val liquidGlass: StateFlow<Boolean> = _liquidGlass.asStateFlow()
+
+    private val _glassTint = MutableStateFlow(
+        preferences.getFloat(KEY_GLASS_TINT, 0.42f).coerceIn(0f, 1f)
+    )
+    val glassTint: StateFlow<Float> = _glassTint.asStateFlow()
+
+    private val _animatedAlbumArt =
+        MutableStateFlow(preferences.getBoolean(KEY_ANIMATED_ALBUM_ART, true))
+    val animatedAlbumArt: StateFlow<Boolean> = _animatedAlbumArt.asStateFlow()
+
+    private val _fullScreenAlbumArt =
+        MutableStateFlow(preferences.getBoolean(KEY_FULL_SCREEN_ALBUM_ART, true))
+    val fullScreenAlbumArt: StateFlow<Boolean> = _fullScreenAlbumArt.asStateFlow()
+
+    private val _paintEveryCover =
+        MutableStateFlow(preferences.getBoolean(KEY_PAINT_EVERY_COVER, true))
+    val paintEveryCover: StateFlow<Boolean> = _paintEveryCover.asStateFlow()
+
     fun setTheme(theme: AppTheme) {
         preferences.edit { putString(KEY_THEME, theme.name) }
         _theme.value = theme
@@ -113,6 +133,32 @@ class ThemePreferences private constructor(context: Context) {
         }
         _customGradientStart.value = start
         _customGradientEnd.value = end
+    }
+
+    fun setLiquidGlass(enabled: Boolean) {
+        preferences.edit { putBoolean(KEY_LIQUID_GLASS, enabled) }
+        _liquidGlass.value = enabled
+    }
+
+    fun setGlassTint(value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        preferences.edit { putFloat(KEY_GLASS_TINT, clamped) }
+        _glassTint.value = clamped
+    }
+
+    fun setAnimatedAlbumArt(enabled: Boolean) {
+        preferences.edit { putBoolean(KEY_ANIMATED_ALBUM_ART, enabled) }
+        _animatedAlbumArt.value = enabled
+    }
+
+    fun setFullScreenAlbumArt(enabled: Boolean) {
+        preferences.edit { putBoolean(KEY_FULL_SCREEN_ALBUM_ART, enabled) }
+        _fullScreenAlbumArt.value = enabled
+    }
+
+    fun setPaintEveryCover(enabled: Boolean) {
+        preferences.edit { putBoolean(KEY_PAINT_EVERY_COVER, enabled) }
+        _paintEveryCover.value = enabled
     }
 
     private fun readAccentStyle(): AccentStyle =
@@ -166,6 +212,11 @@ class ThemePreferences private constructor(context: Context) {
         private const val KEY_ACCENT_GRADIENT = "accent_gradient"
         private const val KEY_CUSTOM_GRADIENT_START = "custom_gradient_start"
         private const val KEY_CUSTOM_GRADIENT_END = "custom_gradient_end"
+        private const val KEY_LIQUID_GLASS = "liquid_glass"
+        private const val KEY_GLASS_TINT = "glass_tint"
+        private const val KEY_ANIMATED_ALBUM_ART = "animated_album_art"
+        private const val KEY_FULL_SCREEN_ALBUM_ART = "full_screen_album_art"
+        private const val KEY_PAINT_EVERY_COVER = "paint_every_cover"
 
         @Volatile
         private var instance: ThemePreferences? = null

@@ -33,6 +33,11 @@ class SonoraPreferencesInstrumentedTest {
     private var savedOnboardingSnapshot: Map<String, Any?> = emptyMap()
     private var savedTheme: AppTheme = AppTheme.SYSTEM
     private var savedPureBlack: Boolean = false
+    private var savedLiquidGlass: Boolean = true
+    private var savedGlassTint: Float = 0.42f
+    private var savedAnimatedArt: Boolean = true
+    private var savedFullScreenArt: Boolean = true
+    private var savedPaintCover: Boolean = true
     private var savedSpeed: Float = 1f
     private var savedCrossfade: Int = 2
     private var savedResume: Boolean = false
@@ -53,6 +58,11 @@ class SonoraPreferencesInstrumentedTest {
 
         savedTheme = themePreferences.theme.value
         savedPureBlack = themePreferences.pureBlack.value
+        savedLiquidGlass = themePreferences.liquidGlass.value
+        savedGlassTint = themePreferences.glassTint.value
+        savedAnimatedArt = themePreferences.animatedAlbumArt.value
+        savedFullScreenArt = themePreferences.fullScreenAlbumArt.value
+        savedPaintCover = themePreferences.paintEveryCover.value
         savedSpeed = preferences.playbackSpeed()
         savedCrossfade = preferences.crossfadeSeconds()
         savedResume = preferences.resumePlayback()
@@ -76,6 +86,11 @@ class SonoraPreferencesInstrumentedTest {
         preferences.setKeepScreenAwake(savedKeepAwake)
         themePreferences.setTheme(savedTheme)
         themePreferences.setPureBlack(savedPureBlack)
+        themePreferences.setLiquidGlass(savedLiquidGlass)
+        themePreferences.setGlassTint(savedGlassTint)
+        themePreferences.setAnimatedAlbumArt(savedAnimatedArt)
+        themePreferences.setFullScreenAlbumArt(savedFullScreenArt)
+        themePreferences.setPaintEveryCover(savedPaintCover)
 
         restorePrefs("sonora_preferences", savedPrefsSnapshot)
         restorePrefs("sonora_onboarding", savedOnboardingSnapshot)
@@ -208,5 +223,23 @@ class SonoraPreferencesInstrumentedTest {
 
         onboardingPreferences.setBatteryOptimizationPrompted()
         assertTrue(onboardingPreferences.hasPromptedBatteryOptimization())
+    }
+
+    @Test
+    fun glassAndNowPlayingPreferences_persistAndClampTint() {
+        themePreferences.setLiquidGlass(false)
+        themePreferences.setGlassTint(2.5f)
+        assertFalse(themePreferences.liquidGlass.value)
+        assertEquals(1f, themePreferences.glassTint.value, 0.001f)
+
+        themePreferences.setGlassTint(-0.5f)
+        assertEquals(0f, themePreferences.glassTint.value, 0.001f)
+
+        themePreferences.setAnimatedAlbumArt(false)
+        themePreferences.setFullScreenAlbumArt(false)
+        themePreferences.setPaintEveryCover(false)
+        assertFalse(themePreferences.animatedAlbumArt.value)
+        assertFalse(themePreferences.fullScreenAlbumArt.value)
+        assertFalse(themePreferences.paintEveryCover.value)
     }
 }

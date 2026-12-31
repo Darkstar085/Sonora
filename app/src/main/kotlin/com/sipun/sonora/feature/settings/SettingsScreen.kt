@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,6 +77,7 @@ import com.sipun.sonora.data.preferences.ThemePreferences
 import com.sipun.sonora.ui.components.SonoraBackButton
 import com.sipun.sonora.ui.theme.BrushScriptFont
 import com.sipun.sonora.ui.theme.LocalGlassBackdrop
+import com.sipun.sonora.ui.theme.LocalInsideGlassBackdrop
 import com.sipun.sonora.ui.theme.SonoraBackdropBox
 import com.sipun.sonora.ui.theme.classifyWindowLayout
 import com.sipun.sonora.ui.theme.readWallpaperSeed
@@ -108,6 +110,11 @@ fun SettingsScreen(
     val accentGradient by themePreferences.accentGradient.collectAsStateWithLifecycle()
     val customGradientStart by themePreferences.customGradientStart.collectAsStateWithLifecycle()
     val customGradientEnd by themePreferences.customGradientEnd.collectAsStateWithLifecycle()
+    val liquidGlass by themePreferences.liquidGlass.collectAsStateWithLifecycle()
+    val glassTint by themePreferences.glassTint.collectAsStateWithLifecycle()
+    val animatedAlbumArt by themePreferences.animatedAlbumArt.collectAsStateWithLifecycle()
+    val fullScreenAlbumArt by themePreferences.fullScreenAlbumArt.collectAsStateWithLifecycle()
+    val paintEveryCover by themePreferences.paintEveryCover.collectAsStateWithLifecycle()
     var resumePlayback by rememberSaveable { mutableStateOf(playbackPreferences.resumePlayback()) }
     val gaplessPlayback by playbackPreferences.gaplessPlaybackFlow.collectAsStateWithLifecycle()
     val crossfadeSeconds by playbackPreferences.crossfadeSecondsFlow.collectAsStateWithLifecycle()
@@ -311,7 +318,10 @@ fun SettingsScreen(
     }
 
     val settingsBackdrop = rememberGlassBackdrop()
-    androidx.compose.runtime.CompositionLocalProvider(LocalGlassBackdrop provides settingsBackdrop) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalGlassBackdrop provides settingsBackdrop,
+        LocalInsideGlassBackdrop provides false,
+    ) {
     Box(modifier = Modifier.fillMaxSize()) {
     SonoraBackdropBox(backdrop = settingsBackdrop, modifier = Modifier.fillMaxSize()) {
     BoxWithConstraints(
@@ -383,6 +393,11 @@ fun SettingsScreen(
                             accentGradient = accentGradient,
                             customGradientStart = customGradientStart,
                             customGradientEnd = customGradientEnd,
+                            liquidGlass = liquidGlass,
+                            glassTint = glassTint,
+                            animatedAlbumArt = animatedAlbumArt,
+                            fullScreenAlbumArt = fullScreenAlbumArt,
+                            paintEveryCover = paintEveryCover,
                             resumePlayback = resumePlayback,
                             onResumePlaybackChange = {
                                 resumePlayback = it
@@ -480,6 +495,11 @@ fun SettingsScreen(
                                 accentGradient = accentGradient,
                                 customGradientStart = customGradientStart,
                                 customGradientEnd = customGradientEnd,
+                                liquidGlass = liquidGlass,
+                                glassTint = glassTint,
+                                animatedAlbumArt = animatedAlbumArt,
+                                fullScreenAlbumArt = fullScreenAlbumArt,
+                                paintEveryCover = paintEveryCover,
                                 resumePlayback = resumePlayback,
                                 onResumePlaybackChange = {
                                     resumePlayback = it
@@ -569,12 +589,18 @@ private fun SettingsHubList(
     onOpenFolderDialog: () -> Unit,
 ) {
     SettingsGroupedCard {
+        val dividerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
         SettingsHubRow(
             icon = Icons.Default.Palette,
             title = stringResource(R.string.settings_appearance),
             subtitle = stringResource(R.string.settings_hub_appearance_detail),
             selected = selectedCategory == SettingsCategory.APPEARANCE,
             onClick = { onSelectCategory(SettingsCategory.APPEARANCE) },
+        )
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 74.dp, end = 16.dp),
+            thickness = 0.75.dp,
+            color = dividerColor,
         )
         SettingsHubRow(
             icon = Icons.Default.MusicNote,
@@ -583,6 +609,11 @@ private fun SettingsHubList(
             selected = selectedCategory == SettingsCategory.PLAYBACK_AUDIO,
             onClick = { onSelectCategory(SettingsCategory.PLAYBACK_AUDIO) },
         )
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 74.dp, end = 16.dp),
+            thickness = 0.75.dp,
+            color = dividerColor,
+        )
         SettingsHubRow(
             icon = Icons.Default.FolderOff,
             title = stringResource(R.string.settings_excluded_folders),
@@ -590,12 +621,22 @@ private fun SettingsHubList(
             selected = false,
             onClick = onOpenFolderDialog,
         )
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 74.dp, end = 16.dp),
+            thickness = 0.75.dp,
+            color = dividerColor,
+        )
         SettingsHubRow(
             icon = Icons.Default.VerifiedUser,
             title = stringResource(R.string.settings_permissions),
             subtitle = stringResource(R.string.settings_hub_permissions_detail),
             selected = selectedCategory == SettingsCategory.PERMISSIONS,
             onClick = { onSelectCategory(SettingsCategory.PERMISSIONS) },
+        )
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 74.dp, end = 16.dp),
+            thickness = 0.75.dp,
+            color = dividerColor,
         )
         SettingsHubRow(
             icon = Icons.Default.Info,
@@ -630,6 +671,11 @@ private fun SettingsCategoryDetail(
     accentGradient: com.sipun.sonora.data.preferences.AccentGradient,
     customGradientStart: Int,
     customGradientEnd: Int,
+    liquidGlass: Boolean,
+    glassTint: Float,
+    animatedAlbumArt: Boolean,
+    fullScreenAlbumArt: Boolean,
+    paintEveryCover: Boolean,
     resumePlayback: Boolean,
     onResumePlaybackChange: (Boolean) -> Unit,
     gaplessPlayback: Boolean,
@@ -671,6 +717,11 @@ private fun SettingsCategoryDetail(
                 accentGradient = accentGradient,
                 customGradientStart = customGradientStart,
                 customGradientEnd = customGradientEnd,
+                liquidGlass = liquidGlass,
+                glassTint = glassTint,
+                animatedAlbumArt = animatedAlbumArt,
+                fullScreenAlbumArt = fullScreenAlbumArt,
+                paintEveryCover = paintEveryCover,
             )
         }
 

@@ -2,11 +2,26 @@ package com.sipun.sonora.feature.settings
 
 import android.os.Build
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,9 +35,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
@@ -35,21 +52,22 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -60,9 +78,11 @@ import com.sipun.sonora.R
 import com.sipun.sonora.data.preferences.AccentGradient
 import com.sipun.sonora.data.preferences.DynamicPalette
 import com.sipun.sonora.ui.theme.LocalAccentBrush
+import com.sipun.sonora.ui.theme.SonoraSwitch
 import com.sipun.sonora.ui.theme.WallpaperPalette
 import com.sipun.sonora.ui.theme.accentGradientColors
 import com.sipun.sonora.ui.theme.accentGradientTint
+import com.sipun.sonora.ui.theme.isDarkUi
 import com.sipun.sonora.ui.theme.rememberAlphaHairlineColor
 import com.sipun.sonora.ui.theme.wallpaperPalette
 
@@ -109,36 +129,22 @@ internal fun PlaybackSwitch(
     darkTheme: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    Switch(
+    SonoraSwitch(
         checked = checked,
         onCheckedChange = onCheckedChange,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-            checkedTrackColor = MaterialTheme.colorScheme.primary,
-            uncheckedThumbColor = if (darkTheme) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                Color.White
-            },
-            uncheckedTrackColor = if (darkTheme) {
-                MaterialTheme.colorScheme.surfaceVariant
-            } else {
-                Color(0xFFE3E3E8)
-            },
-            uncheckedBorderColor = if (darkTheme) {
-                MaterialTheme.colorScheme.outline
-            } else {
-                Color(0xFFC1C1C8)
-            },
-        ),
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CrossfadeSelector(
     seconds: Int,
     onSecondsChange: (Int) -> Unit,
 ) {
+    var lastActiveSeconds by remember { mutableIntStateOf(if (seconds > 0) seconds else 6) }
+    if (seconds > 0) lastActiveSeconds = seconds
+    val enabled = seconds > 0
+
     Column(
         Modifier
             .fillMaxWidth()
@@ -148,24 +154,10 @@ internal fun CrossfadeSelector(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier
-                    .size(42.dp)
-                    .background(
-                        LocalAccentBrush.current,
-                        RoundedCornerShape(14.dp),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Default.SwapHoriz,
-                    contentDescription = null,
-                    tint = Color.White
-                )
-            }
+            SettingsIconTile(icon = Icons.Default.SwapHoriz)
             Column(
                 Modifier
-                    .padding(start = 12.dp)
+                    .padding(start = 12.dp, end = 8.dp)
                     .weight(1f),
             ) {
                 Text(
@@ -173,33 +165,107 @@ internal fun CrossfadeSelector(
                     color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Text(
-                    if (seconds == 0) {
-                        stringResource(R.string.settings_crossfade_off)
-                    } else {
-                        androidx.compose.ui.res.pluralStringResource(
-                            R.plurals.settings_crossfade_value,
-                            seconds,
-                            seconds,
-                        )
-                    },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
+                AnimatedContent(
+                    targetState = seconds,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "crossfade_value_label",
+                ) { value ->
+                    Text(
+                        if (value == 0) {
+                            stringResource(R.string.settings_crossfade_off)
+                        } else {
+                            androidx.compose.ui.res.pluralStringResource(
+                                R.plurals.settings_crossfade_value,
+                                value,
+                                value,
+                            )
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
+            SonoraSwitch(
+                checked = enabled,
+                onCheckedChange = { on ->
+                    onSecondsChange(if (on) lastActiveSeconds.coerceIn(1, 12) else 0)
+                },
+            )
         }
 
-        val sliderState = rememberSyncedSliderState(seconds.toFloat(), 0f..12f, steps = 11)
-        Slider(
-            state = sliderState,
-            onValueChange = { onSecondsChange(it.toInt()) },
-            colors = SliderDefaults.colors(
-                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
-                inactiveTickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f),
-            ),
-            modifier = Modifier.padding(start = 42.dp, top = 2.dp),
-        )
+        AnimatedVisibility(
+            visible = enabled,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                    .border(0.85.dp, rememberAlphaHairlineColor(), RoundedCornerShape(18.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "1 s",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                    val sliderState = rememberSyncedSliderState(
+                        seconds.coerceIn(1, 12).toFloat(),
+                        1f..12f,
+                        steps = 10,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        val crossfadeInteraction = remember { MutableInteractionSource() }
+                        Slider(
+                            state = sliderState,
+                            onValueChange = { onSecondsChange(kotlin.math.round(it).toInt().coerceIn(1, 12)) },
+                            interactionSource = crossfadeInteraction,
+                            thumb = { SonoraPillSliderThumb(crossfadeInteraction) },
+                            track = { state ->
+                                SonoraPillSliderTrack(
+                                    fraction = ((state.value - 1f) / 11f).coerceIn(0f, 1f),
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            (1..12).forEach { step ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(4.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (step <= seconds) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.20f),
+                                        ),
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = "12 s",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -640,6 +706,20 @@ internal fun CustomColorSelector(
                         .border(0.75.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), circle),
                 )
                 val hueSliderState = rememberSyncedSliderState(hue, 0f..360f)
+                val hueInteraction = remember { MutableInteractionSource() }
+                val huePressed by hueInteraction.collectIsPressedAsState()
+                val hueDragged by hueInteraction.collectIsDraggedAsState()
+                val hueActive = huePressed || hueDragged
+                val hueScale by animateFloatAsState(
+                    targetValue = if (hueActive) 1.38f else 1f,
+                    animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+                    label = "hue_thumb_scale",
+                )
+                val hueRingColor by animateColorAsState(
+                    targetValue = if (hueActive) Color.White.copy(alpha = 0.45f) else Color.White,
+                    animationSpec = tween(160),
+                    label = "hue_thumb_ring",
+                )
                 Slider(
                     state = hueSliderState,
                     onValueChange = {
@@ -648,6 +728,7 @@ internal fun CustomColorSelector(
                             android.graphics.Color.HSVToColor(floatArrayOf(it, 0.78f, 0.92f)),
                         )
                     },
+                    interactionSource = hueInteraction,
                     colors = SliderDefaults.colors(
                         thumbColor = Color.White,
                         activeTrackColor = Color.Transparent,
@@ -659,9 +740,18 @@ internal fun CustomColorSelector(
                         Box(
                             modifier = Modifier
                                 .size(26.dp)
+                                .graphicsLayer {
+                                    scaleX = hueScale
+                                    scaleY = hueScale
+                                }
+                                .shadow(
+                                    elevation = if (hueActive) 8.dp else 3.dp,
+                                    shape = circle,
+                                    ambientColor = Color.Black.copy(alpha = 0.28f),
+                                )
                                 .clip(circle)
-                                .background(Color.White, circle)
-                                .border(2.5.dp, Color.White, circle)
+                                .background(hueRingColor, circle)
+                                .border(2.dp, Color.White.copy(alpha = if (hueActive) 0.9f else 1f), circle)
                                 .padding(4.dp)
                                 .clip(circle)
                                 .background(color, circle),
@@ -801,9 +891,91 @@ internal fun PaletteCard(
     }
 }
 
+@Composable
+internal fun SonoraPillSliderThumb(
+    interactionSource: MutableInteractionSource? = null,
+) {
+    val isDark = isDarkUi()
+    val pressed = interactionSource?.collectIsPressedAsState()?.value == true
+    val dragged = interactionSource?.collectIsDraggedAsState()?.value == true
+    val active = pressed || dragged
+    val scaleX by animateFloatAsState(
+        targetValue = if (active) 1.48f else 1f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+        label = "pill_thumb_scale_x",
+    )
+    val scaleY by animateFloatAsState(
+        targetValue = if (active) 1.42f else 1f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+        label = "pill_thumb_scale_y",
+    )
+    val elevation by animateDpAsState(
+        targetValue = if (active) 10.dp else 3.dp,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 400f),
+        label = "pill_thumb_elevation",
+    )
+    val fillColor by animateColorAsState(
+        targetValue = if (active) {
+            Color.White.copy(alpha = if (isDark) 0.24f else 0.44f)
+        } else {
+            Color.White
+        },
+        animationSpec = tween(160),
+        label = "pill_thumb_fill",
+    )
+    val rimBrush = remember(active) {
+        if (active) {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.92f),
+                    Color.White.copy(alpha = 0.34f),
+                ),
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    Color.Black.copy(alpha = 0.08f),
+                    Color.Black.copy(alpha = 0.08f),
+                ),
+            )
+        }
+    }
+    Box(
+        modifier = Modifier
+            .size(width = 28.dp, height = 18.dp)
+            .graphicsLayer {
+                this.scaleX = scaleX
+                this.scaleY = scaleY
+            }
+            .shadow(elevation, CircleShape, ambientColor = Color.Black.copy(alpha = 0.30f))
+            .clip(CircleShape)
+            .background(fillColor, CircleShape)
+            .border(if (active) 1.2.dp else 0.5.dp, rimBrush, CircleShape),
+    )
+}
+
+@Composable
+internal fun SonoraPillSliderTrack(fraction: Float) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                .height(6.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary),
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun rememberSyncedSliderState(
+internal fun rememberSyncedSliderState(
     value: Float,
     trackRange: ClosedFloatingPointRange<Float>,
     steps: Int = 0,
@@ -820,6 +992,27 @@ private fun rememberSyncedSliderState(
 internal const val SONORA_REPOSITORY = "https://github.com/Darkstar085/Sonora"
 
 @Composable
+internal fun SettingsIconTile(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(LocalAccentBrush.current),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+@Composable
 internal fun SettingsRow(
     icon: ImageVector,
     title: String,
@@ -834,17 +1027,7 @@ internal fun SettingsRow(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .size(42.dp)
-                .background(
-                    LocalAccentBrush.current,
-                    RoundedCornerShape(14.dp)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, null, modifier = Modifier.size(24.dp), tint = Color.White)
-        }
+        SettingsIconTile(icon = icon)
         Column(
             Modifier
                 .padding(start = 12.dp)
@@ -890,24 +1073,7 @@ internal fun SettingsHubRow(
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = Color.Transparent,
-            modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(LocalAccentBrush.current, alpha = if (selected) 0.22f else 0.14f),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(22.dp)
-                        .accentGradientTint(),
-                )
-            }
-        }
+        SettingsIconTile(icon = icon)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -927,6 +1093,16 @@ internal fun SettingsHubRow(
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+            },
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 

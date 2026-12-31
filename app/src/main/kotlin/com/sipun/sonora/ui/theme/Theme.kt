@@ -139,6 +139,8 @@ fun SonoraTheme(
     val customGradientStart by preferences.customGradientStart.collectAsStateWithLifecycle()
     val customGradientEnd by preferences.customGradientEnd.collectAsStateWithLifecycle()
     val paletteStyle by preferences.dynamicPalette.collectAsStateWithLifecycle()
+    val liquidGlass by preferences.liquidGlass.collectAsStateWithLifecycle()
+    val glassTint by preferences.glassTint.collectAsStateWithLifecycle()
     var wallpaperSeedColor by androidx.compose.runtime.remember(context, dynamicColor) {
         androidx.compose.runtime.mutableStateOf(
             if (dynamicColor) readWallpaperSeed(context) else SonoraRed
@@ -284,7 +286,11 @@ fun SonoraTheme(
         }
     }
 
-    CompositionLocalProvider(LocalAccentBrush provides accentBrush) {
+    CompositionLocalProvider(
+        LocalAccentBrush provides accentBrush,
+        LocalLiquidGlassEnabled provides liquidGlass,
+        LocalGlassTint provides glassTint,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = SonoraTypography,

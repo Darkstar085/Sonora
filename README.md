@@ -4,7 +4,7 @@
   <img src=".github/assets/sonora_banner.png" alt="Sonora logo" width="70%">
 </p>
 
-A beautiful, privacy-friendly music player for Android, built around your local library.
+A local-first, privacy-friendly music player for Android, built around your local library.
 
 <p align="center">
   <img src="https://img.shields.io/badge/Android-API%2029%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android API 29+">
@@ -83,7 +83,8 @@ A beautiful, privacy-friendly music player for Android, built around your local 
 - Optional volume normalization and keep-screen-awake setting
 - Playback speed controls, background playback, and system media controls
 - Resume playback after transient audio-focus interruptions, including phone calls
-- A refined Now Playing seek bar and compact audio metadata presentation
+- Now Playing seek bar with tactile thumb lift and compact audio format badges
+- Mini player with full-height feathered progress tide
 - Media notification and a 4×2 home-screen widget with artwork and playback controls
 - Open audio files directly from compatible file managers
 
@@ -107,9 +108,11 @@ A beautiful, privacy-friendly music player for Android, built around your local 
 
 - Follow the system theme or choose light, dark, and pure-black dark modes
 - Use Android dynamic color with selectable palette styles
-- Choose solid accent colors or refreshed gradient presets, including custom gradient colors
-- Use a consistent type system across Home, Settings, lyrics, and supporting UI
-- Adjust hue and personalize the look of the interface
+- Choose solid accent colors or gradient presets, including custom gradient colors
+- Enable Liquid Glass with a live Clear-to-Tinted strength slider across cards, buttons, popups, dialogs, and sheets
+- Toggle animated album art, full-screen album art, and cover-tinted Now Playing colors
+- Album and artist detail pages with a grouped glass song card and concentric action pills
+- Consistent typography and tactile spring sliders across Home, Settings, lyrics, and supporting UI
 
 ### Android Integration
 
@@ -117,7 +120,7 @@ A beautiful, privacy-friendly music player for Android, built around your local 
 - Battery-optimization exemption prompt to help support reliable background playback
 - Manage media, notification, metadata-editing, and related permissions
 - Use Android MediaStore confirmation requests when deleting audio on Android 11 and newer
-- WorkManager-based app-update checks, verified update installation, and update notifications
+- Automatic update checks on app open and in the background, verified APK installation with resume-after-permission support, temporary APK cleanup after install, and update notifications
 - Theme-aware settings and dialogs throughout the app
 
 ---
@@ -144,6 +147,8 @@ below.
 | Playback           | AndroidX Media3 1.11.1       |
 | Background work    | WorkManager 2.12.0           |
 | Image loading      | Coil 3.6.3                   |
+| Liquid glass       | Vitro 0.1.0                  |
+| Animations         | Lottie 6.7.1                 |
 | Lyrics             | LRCLIB                       |
 | Metadata           | jaudiotagger-kt 1.0.1        |
 | Serialization      | Kotlinx Serialization 1.13.0 |
@@ -169,13 +174,14 @@ The UI is designed around:
 - Theme-aware components
 - Android-standard interaction patterns
 
-The core interface does not depend on a third-party UI framework.
+Built on Jetpack Compose and Material 3, using Vitro for frosted glass surfaces and Lottie for the favorite heart animation.
 
 ### Inspiration
 
-Sonora's design and UI direction is inspired in part
-by [Gramophone](https://github.com/FoedusProgramme/Gramophone), particularly its clean music-player
-experience, Material-oriented interface, and focus on following Android's platform conventions.
+Sonora's design and UI direction is inspired by
+[Gramophone](https://github.com/FoedusProgramme/Gramophone) for its clean music-player experience
+and Android platform conventions, and by Accord from
+[FoedusProgramme](https://github.com/FoedusProgramme) for its liquid glass UI direction.
 
 Sonora is an independent implementation built with its own architecture, visual language, and
 feature set.
@@ -228,13 +234,8 @@ shared services and reusable UI live in their own packages.
 │       │   │   │   └── update/
 │       │   │   └── widget/              # Home-screen widget provider
 │       │   └── res/                     # Drawables, layouts, strings, themes, XML resources
-│       ├── test/
-│       │   ├── java/com/sipun/sonora/ExampleUnitTest.kt
-│       │   └── kotlin/com/sipun/sonora/
-│       │       ├── core/update/         # Update-version tests
-│       │       ├── data/lyrics/         # Lyrics parser tests
-│       │       └── feature/nowplaying/  # Playback-time formatter tests
-│       └── androidTest/java/com/sipun/sonora/ExampleInstrumentedTest.kt
+│       ├── test/                        # Local unit tests (update, lyrics, colors, UI helpers)
+│       └── androidTest/                 # Instrumented and Compose UI tests with fixtures
 ├── gradle/
 │   ├── libs.versions.toml               # Centralized dependency versions
 │   └── wrapper/
@@ -300,8 +301,7 @@ After configuring the signing credentials, build the release APK with:
 
 ## Privacy & Network
 
-Sonora follows a **local-first** approach: your music library and playback are centered around media
-stored on your device, and no streaming account is required.
+Sonora is **local-first**: your music library and playback stay centered around media stored on your device, and no streaming account is required.
 
 The app does use network access for specific features, including:
 
@@ -323,7 +323,7 @@ See [LICENSE](LICENSE) for the full license text.
 
 <div align="center">
 
-**Sonora — Your music, simply.**
+**Sonora: Your music, simply.**
 
 Made with ❤️ for local music.
 
