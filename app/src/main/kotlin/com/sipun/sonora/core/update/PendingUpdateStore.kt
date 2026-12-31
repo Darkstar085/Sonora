@@ -17,6 +17,8 @@ internal class PendingUpdateStore {
         const val KEY_DIGEST = "pending_digest"
         const val KEY_RELEASE_DATE = "pending_release_date"
         const val KEY_NOTIFIED = "last_notified_tag"
+        const val KEY_AWAITING_PERMISSION = "awaiting_install_permission"
+        const val KEY_LAST_AUTO_CHECK = "last_auto_check_at"
     }
 
     fun save(context: Context, update: AppUpdate) {
@@ -72,6 +74,7 @@ internal class PendingUpdateStore {
             remove(KEY_SIZE)
             remove(KEY_DIGEST)
             remove(KEY_RELEASE_DATE)
+            remove(KEY_AWAITING_PERMISSION)
         }
     }
 
@@ -82,6 +85,29 @@ internal class PendingUpdateStore {
     fun markNotified(context: Context, tag: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
             putString(KEY_NOTIFIED, tag)
+        }
+    }
+
+    fun setAwaitingInstallPermission(context: Context, awaiting: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            if (awaiting) putBoolean(KEY_AWAITING_PERMISSION, true)
+            else remove(KEY_AWAITING_PERMISSION)
+        }
+    }
+
+    fun isAwaitingInstallPermission(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_AWAITING_PERMISSION, false)
+
+    fun shouldAutoCheck(context: Context, nowMs: Long, minIntervalMs: Long): Boolean {
+        val last = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong(KEY_LAST_AUTO_CHECK, 0L)
+        return last <= 0L || nowMs < last || nowMs - last >= minIntervalMs
+    }
+
+    fun markAutoChecked(context: Context, nowMs: Long) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putLong(KEY_LAST_AUTO_CHECK, nowMs)
         }
     }
 }

@@ -45,7 +45,7 @@ internal object UpdateWorkScheduler {
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
             "update_download_" + update.tag,
-            ExistingWorkPolicy.KEEP,
+            ExistingWorkPolicy.REPLACE,
             request,
         )
     }

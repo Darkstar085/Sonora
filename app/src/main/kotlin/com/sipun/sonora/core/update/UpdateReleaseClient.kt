@@ -114,30 +114,6 @@ internal class UpdateReleaseClient(
         }
     }
 
-    fun validatePending(currentVersion: String, fallback: AppUpdate): AppUpdate? {
-        when (val result = loadManifestResult(currentVersion)) {
-            is ManifestResult.Available -> return result.update
-            ManifestResult.UpToDate -> return null
-            ManifestResult.NotFound -> Unit
-        }
-        val connection = openMetadataConnection(UpdateManager.LATEST_API_URL)
-        return try {
-            when (connection.responseCode) {
-                HttpURLConnection.HTTP_OK -> {
-                    val release = connection.inputStream.bufferedReader().use {
-                        json.decodeFromString<GithubRelease>(it.readText())
-                    }
-                    release.toAppUpdate(currentVersion)
-                }
-
-                HttpURLConnection.HTTP_NOT_FOUND -> null
-                else -> fallback
-            }
-        } finally {
-            connection.disconnect()
-        }
-    }
-
     private fun loadRelease(currentVersion: String, endpoint: String): AppUpdate? {
         val connection = openMetadataConnection(endpoint)
         return try {
@@ -186,7 +162,10 @@ internal class UpdateReleaseClient(
             connectTimeout = 10_000
             readTimeout = 15_000
             instanceFollowRedirects = true
+            useCaches = false
             setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("Cache-Control", "no-cache")
+            setRequestProperty("Pragma", "no-cache")
             setRequestProperty("User-Agent", "Sonora")
             setRequestProperty("X-GitHub-Api-Version", "2026-03-10")
         }

@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
             )
         }
         var showExplanation by remember { mutableStateOf(false) }
+        var hasRequestedOnce by remember { mutableStateOf(false) }
 
         LaunchedEffect(permissionGranted) {
             if (permissionGranted) requestBatteryOptimizationExemption(onboardingPreferences)
@@ -118,10 +119,25 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        fun requestMusicPermission() {
+            val permanentlyDenied = hasRequestedOnce &&
+                !shouldShowRequestPermissionRationale(musicPermission)
+            if (permanentlyDenied) {
+                val settingsIntent = Intent(
+                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", packageName, null),
+                )
+                startActivity(settingsIntent)
+            } else {
+                hasRequestedOnce = true
+                launcher.launch(permissions.toTypedArray())
+            }
+        }
+
         when {
             !welcomeComplete -> {
                 WelcomeScreen(
-                    onRequestMusicAccess = { launcher.launch(permissions.toTypedArray()) },
+                    onRequestMusicAccess = { requestMusicPermission() },
                 )
             }
 
@@ -145,7 +161,7 @@ class MainActivity : ComponentActivity() {
                             Button(
                                 onClick = {
                                     showExplanation = false
-                                    launcher.launch(permissions.toTypedArray())
+                                    requestMusicPermission()
                                 },
                             ) {
                                 Text(stringResource(R.string.action_allow))
@@ -176,16 +192,18 @@ class MainActivity : ComponentActivity() {
             onCheckForUpdates = { updateCheckRequested.value = true },
             externalAudioUri = pendingAudioUri,
             onExternalAudioConsumed = { pendingAudioUri = null },
-        )
-        UpdateContent(
-            checkRequested = checkRequested,
-            onCheckRequestConsumed = { updateCheckRequested.value = false },
-            onRequestCheck = { updateCheckRequested.value = true },
-            notificationRequested = notificationRequested,
-            onNotificationRequestConsumed = {
-                updateNotificationRequested.value = false
+            overlayContent = {
+                UpdateContent(
+                    checkRequested = checkRequested,
+                    onCheckRequestConsumed = { updateCheckRequested.value = false },
+                    onRequestCheck = { updateCheckRequested.value = true },
+                    notificationRequested = notificationRequested,
+                    onNotificationRequestConsumed = {
+                        updateNotificationRequested.value = false
+                    },
+                    appIcon = appIcon,
+                )
             },
-            appIcon = appIcon,
         )
     }
 
@@ -232,11 +250,13 @@ class MainActivity : ComponentActivity() {
             }
 
             UpdateManager.ACTION_INSTALL_UPDATE -> {
+                updateNotificationRequested.value = true
                 val installer = UpdateInstaller(applicationContext)
                 if (
                     installer.installDownloadedUpdate() ==
                     UpdateInstaller.Result.PermissionRequired
                 ) {
+                    UpdateManager.setAwaitingInstallPermission(applicationContext, true)
                     installer.openInstallPermissionSettings()
                 }
             }

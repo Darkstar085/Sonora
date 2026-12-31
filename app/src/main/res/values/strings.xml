@@ -352,7 +352,7 @@
     <string name="update_info_released">Released</string>
     <string name="update_whats_new">What\'s new</string>
     <string name="update_action_download">Download</string>
-    <string name="update_action_downloading">Downloading&#8230;</string>
+    <string name="update_action_downloading">Downloading</string>
     <string name="update_action_install">Install</string>
     <string name="update_downloading_title">Downloading update</string>
     <string name="update_download_percent" translatable="false">%1$d%%</string>

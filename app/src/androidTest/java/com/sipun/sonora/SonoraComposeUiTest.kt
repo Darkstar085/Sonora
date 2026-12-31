@@ -4,10 +4,14 @@ import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -149,6 +153,33 @@ class SonoraComposeUiTest {
         composeRule.onNodeWithText(context.getString(R.string.action_later)).performClick()
         assertTrue(downloaded)
         assertTrue(dismissed)
+    }
+
+    @Test
+    fun updateDialog_whenDownloading_omitsTrailingEllipsis() {
+        val update = AppUpdate(
+            tag = "v9.9",
+            version = "9.9",
+            name = "Sonora 9.9",
+            notes = "Clean label",
+            downloadUrl = "https://example.com/Sonora_v9.9.apk",
+            fileName = "Sonora_v9.9.apk",
+            size = 2 * 1024 * 1024L,
+            digest = "sha256:" + "0".repeat(64),
+            releaseDate = "Dec 31, 2026",
+        )
+        composeRule.setContent {
+            SonoraTheme {
+                UpdateDialog(
+                    update = update,
+                    appIcon = ImageBitmap(16, 16),
+                    isDownloading = true,
+                    onDownload = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Downloading").assertIsDisplayed()
     }
 
     @Test
@@ -313,5 +344,797 @@ class SonoraComposeUiTest {
         }
 
         composeRule.onNodeWithText("#E92B2B").assertIsDisplayed()
+    }
+
+    @Test
+    fun appearanceSettings_showsLiquidGlassAndNowPlayingToggles() {
+        val themePrefs = ThemePreferences.from(context)
+        composeRule.setContent {
+            SonoraTheme {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    AppearanceSettingsSection(
+                        themePreferences = themePrefs,
+                        selectedTheme = AppTheme.DARK,
+                        pureBlack = true,
+                        dynamicColor = false,
+                        wallpaperSeed = Color(0xFFE92B2B),
+                        darkTheme = true,
+                        selectedPalette = DynamicPalette.TONAL_SPOT,
+                        customColor = 0xFFE92B2B.toInt(),
+                        accentStyle = AccentStyle.SOLID,
+                        accentGradient = AccentGradient.SUNSET,
+                        customGradientStart = 0xFFE92DE2.toInt(),
+                        customGradientEnd = 0xFF4A00E0.toInt(),
+                        liquidGlass = true,
+                        glassTint = 0.5f,
+                        animatedAlbumArt = true,
+                        fullScreenAlbumArt = true,
+                        paintEveryCover = true,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.settings_glass_clear)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.settings_glass_tinted)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.settings_animated_album_art)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.settings_fullscreen_album_art)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.settings_paint_every_cover)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun playbackSettings_crossfadeToggleShowsAndHidesSlider() {
+        val secondsState = androidx.compose.runtime.mutableIntStateOf(0)
+        composeRule.setContent {
+            SonoraTheme {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    com.sipun.sonora.feature.settings.PlaybackSettingsSection(
+                        darkTheme = true,
+                        resumePlayback = false,
+                        onResumePlaybackChange = {},
+                        gaplessPlayback = true,
+                        onGaplessPlaybackChange = {},
+                        crossfadeSeconds = secondsState.intValue,
+                        onCrossfadeChange = { secondsState.intValue = it },
+                        normalizeVolume = false,
+                        onNormalizeVolumeChange = {},
+                        keepScreenAwake = false,
+                        onKeepScreenAwakeChange = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.settings_crossfade_off)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("1 s").assertDoesNotExist()
+        secondsState.intValue = 6
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("1 s").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("12 s").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun sonoraFloatingGlassMenu_displaysQuickActionsSubtitlesAndDismisses() {
+        var dismissed = false
+        var quickClicked = false
+        var itemClicked = false
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.ui.theme.SonoraFloatingGlassMenu(
+                    quickActions = listOf(
+                        com.sipun.sonora.ui.theme.SonoraMenuQuickAction(
+                            icon = androidx.compose.material.icons.Icons.Default.Star,
+                            label = "Favorite",
+                            onClick = { quickClicked = true },
+                        ),
+                    ),
+                    items = listOf(
+                        com.sipun.sonora.ui.theme.SonoraMenuItem(
+                            icon = androidx.compose.material.icons.Icons.Default.Album,
+                            label = "Go to Album",
+                            subtitle = "Night Drive",
+                            onClick = { itemClicked = true },
+                        ),
+                    ),
+                    onDismiss = { dismissed = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Favorite").assertIsDisplayed()
+        composeRule.onNodeWithText("Go to Album").assertIsDisplayed()
+        composeRule.onNodeWithText("Night Drive").assertIsDisplayed()
+        composeRule.onNodeWithText("Go to Album").performClick()
+        composeRule.waitUntil(timeoutMillis = 2_000L) { dismissed }
+        assertTrue(dismissed)
+        assertTrue(itemClicked)
+        assertEquals(false, quickClicked)
+    }
+
+    @Test
+    fun songMoreButton_opensFloatingGlassMenuWithQuickActions() {
+        val prefs = SonoraPreferences(context)
+        val song = com.sipun.sonora.domain.Song(
+            id = 9001L,
+            title = "Glass Menu Track",
+            artist = "Aria Sen",
+            album = "Night Drive",
+            durationMs = 180_000L,
+            uri = "content://media/external/audio/media/9001",
+        )
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.ui.components.SongMoreButton(
+                    song = song,
+                    preferences = prefs,
+                    onOpenAlbum = {},
+                    onOpenArtist = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.more_options)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(context.getString(R.string.action_quick_favorite)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.action_quick_playlist)).assertIsDisplayed()
+        composeRule.onNodeWithText("Night Drive").assertIsDisplayed()
+        composeRule.onNodeWithText("Aria Sen").assertIsDisplayed()
+    }
+
+    @Test
+    fun sonoraSwitch_togglesOnTap() {
+        val checked = androidx.compose.runtime.mutableStateOf(false)
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.ui.theme.SonoraSwitch(
+                    checked = checked.value,
+                    onCheckedChange = { checked.value = it },
+                )
+            }
+        }
+
+        composeRule.onNode(androidx.compose.ui.test.hasClickAction()).performClick()
+        assertTrue(checked.value)
+    }
+
+    @Test
+    fun sonoraFloatingGlassMenu_anchorsNearTargetRectAndDismisses() {
+        var dismissed = false
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.ui.theme.SonoraFloatingGlassMenu(
+                    quickActions = listOf(
+                        com.sipun.sonora.ui.theme.SonoraMenuQuickAction(
+                            icon = Icons.Default.Star,
+                            label = "Favorite",
+                            onClick = {},
+                        ),
+                    ),
+                    items = listOf(
+                        com.sipun.sonora.ui.theme.SonoraMenuItem(
+                            icon = Icons.Default.Album,
+                            label = "Go to Album",
+                            subtitle = "Night Drive",
+                            onClick = {},
+                        ),
+                    ),
+                    anchorRect = androidx.compose.ui.geometry.Rect(860f, 1400f, 960f, 1480f),
+                    onDismiss = { dismissed = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Go to Album").assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 2_000L) { dismissed }
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun immersiveLyricsList_rendersSyncedLinesAndSeeksOnTap() {
+        var seekedMs = -1L
+        val sampleLyrics = com.sipun.sonora.data.lyrics.Lyrics(
+            synced = true,
+            lines = listOf(
+                com.sipun.sonora.data.lyrics.LyricsLine("First verse line", 0L),
+                com.sipun.sonora.data.lyrics.LyricsLine("Second chorus line", 4_000L),
+                com.sipun.sonora.data.lyrics.LyricsLine("Third bridge line", 8_000L),
+            ),
+        )
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.feature.lyrics.LyricsCard(
+                    lyrics = sampleLyrics,
+                    positionMs = 4_500L,
+                    onSeek = { seekedMs = it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Second chorus line").assertIsDisplayed()
+        composeRule.onNodeWithText("Third bridge line").performClick()
+        assertEquals(8_000L, seekedMs)
+    }
+
+    @Test
+    fun downloadProgressDialog_displaysPercentAndCancels() {
+        var canceled = false
+        val update = AppUpdate(
+            tag = "v9.9",
+            version = "9.9",
+            name = "Sonora 9.9",
+            notes = "Liquid glass updater",
+            downloadUrl = "https://example.com/Sonora_v9.9.apk",
+            fileName = "Sonora_v9.9.apk",
+            size = 4 * 1024 * 1024L,
+            digest = "sha256:" + "0".repeat(64),
+            releaseDate = "Dec 30, 2026",
+        )
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.ui.components.DownloadProgressDialog(
+                    update = update,
+                    appIcon = ImageBitmap(16, 16),
+                    progress = com.sipun.sonora.core.update.DownloadProgress(
+                        downloadedBytes = 2 * 1024 * 1024L,
+                        totalBytes = 4 * 1024 * 1024L,
+                        percent = 50,
+                        isFinished = false,
+                        isFailed = false,
+                    ),
+                    onCancel = { canceled = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.update_download_percent, 50)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.action_cancel)).performClick()
+        assertTrue(canceled)
+    }
+
+    @Test
+    fun sonoraBackButton_overArtwork_invokesCallback() {
+        var clicked = false
+        composeRule.setContent {
+            SonoraTheme {
+                SonoraBackButton(
+                    onClick = { clicked = true },
+                    iconTint = Color.White,
+                    overArtwork = true,
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.action_back)).performClick()
+        assertTrue(clicked)
+    }
+
+    @Test
+    fun audioInfoPill_rendersAllSegmentsOverGlass() {
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.feature.nowplaying.AudioInfoPill(
+                    info = com.sipun.sonora.feature.nowplaying.AudioInfo(
+                        bitrate = "304 kbps",
+                        format = "M4A",
+                        sampleRate = "44.1 kHz",
+                    ),
+                    overGlass = true,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("304 kbps").assertIsDisplayed()
+        composeRule.onNodeWithText("M4A").assertIsDisplayed()
+        composeRule.onNodeWithText("44.1 kHz").assertIsDisplayed()
+    }
+
+    @Test
+    fun folderManagementDialog_rendersGlassOverlayWithDonePillAndCloses() {
+        var dismissed = false
+        composeRule.setContent {
+            SonoraTheme {
+                val backdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.sipun.sonora.ui.theme.LocalGlassBackdrop provides backdrop,
+                    com.sipun.sonora.ui.theme.LocalInsideGlassBackdrop provides false,
+                ) {
+                    androidx.compose.foundation.layout.Box {
+                        com.sipun.sonora.ui.theme.SonoraBackdropBox(backdrop = backdrop) {
+                            Text("Settings backdrop")
+                        }
+                        com.sipun.sonora.feature.settings.FolderManagementDialog(
+                            onDismiss = { dismissed = true },
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.settings_excluded_folders)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.action_done)).performClick()
+        composeRule.waitUntil(timeoutMillis = 2_000L) { dismissed }
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun heroLiquidMorphShader_compilesAndBuildsRenderEffectOnApi33Plus() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            val shader = android.graphics.RuntimeShader(
+                com.sipun.sonora.feature.nowplaying.HERO_LIQUID_MORPH_AGSL,
+            )
+            val effect = com.sipun.sonora.feature.nowplaying.buildLiquidMorphRenderEffect(
+                shader = shader,
+                widthPx = 1080f,
+                heightPx = 2400f,
+                expandProgress = 0.5f,
+                strength = 0.9f,
+            )
+            assertTrue(effect != null)
+            val idleEffect = com.sipun.sonora.feature.nowplaying.buildLiquidMorphRenderEffect(
+                shader = shader,
+                widthPx = 1080f,
+                heightPx = 2400f,
+                expandProgress = 1f,
+                strength = 0f,
+            )
+            assertTrue(idleEffect == null)
+            val featherOnlyEffect = com.sipun.sonora.feature.nowplaying.buildLiquidMorphRenderEffect(
+                shader = shader,
+                widthPx = 1080f,
+                heightPx = 1512f,
+                expandProgress = 1f,
+                strength = 0f,
+                featherFraction = 0.24f,
+            )
+            assertTrue(featherOnlyEffect != null)
+        }
+        val target = com.sipun.sonora.feature.nowplaying.heroFrameTargetHeightDp(882f, 558f)
+        assertTrue(target == 558f)
+        val fallback = com.sipun.sonora.feature.nowplaying.heroFrameTargetHeightDp(882f, null)
+        assertTrue(fallback > 540f && fallback < 570f)
+        assertTrue(com.sipun.sonora.feature.nowplaying.heroDriftScale(4.2f) in 1f..1.04f)
+    }
+
+    @Test
+    fun sonoraFloatingGlassMenu_executesOptionWhenOnDismissRemovesMenu() {
+        val open = androidx.compose.runtime.mutableStateOf(true)
+        var actionFired = false
+        composeRule.setContent {
+            SonoraTheme {
+                val backdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.sipun.sonora.ui.theme.LocalGlassBackdrop provides backdrop,
+                    com.sipun.sonora.ui.theme.LocalInsideGlassBackdrop provides false,
+                ) {
+                    androidx.compose.foundation.layout.Box {
+                        com.sipun.sonora.ui.theme.SonoraBackdropBox(backdrop = backdrop) {
+                            Text("List backdrop")
+                        }
+                        if (open.value) {
+                            com.sipun.sonora.ui.theme.SonoraFloatingGlassMenu(
+                                quickActions = emptyList(),
+                                items = listOf(
+                                    com.sipun.sonora.ui.theme.SonoraMenuItem(
+                                        icon = Icons.Default.Album,
+                                        label = "Open Album",
+                                        onClick = { actionFired = true },
+                                    ),
+                                ),
+                                onDismiss = { open.value = false },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Open Album").performClick()
+        composeRule.waitUntil(timeoutMillis = 2_000L) { !open.value }
+        assertTrue(actionFired)
+    }
+
+    @Test
+    fun sonoraFloatingGlassMenu_showsAllNowPlayingOptionsWithoutScrolling() {
+        val labels = listOf(
+            "Go to album",
+            "Go to artist",
+            "Set as ringtone",
+            "Sleep timer",
+            "Playback speed",
+            "Equalizer",
+            "Edit metadata",
+            "Remove from library",
+        )
+        composeRule.setContent {
+            SonoraTheme {
+                val backdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.sipun.sonora.ui.theme.LocalGlassBackdrop provides backdrop,
+                    com.sipun.sonora.ui.theme.LocalInsideGlassBackdrop provides false,
+                ) {
+                    androidx.compose.foundation.layout.Box {
+                        com.sipun.sonora.ui.theme.SonoraBackdropBox(backdrop = backdrop) {
+                            Text("Now playing backdrop")
+                        }
+                        com.sipun.sonora.ui.theme.SonoraFloatingGlassMenu(
+                            quickActions = listOf(
+                                com.sipun.sonora.ui.theme.SonoraMenuQuickAction(Icons.Default.Album, "Playlist") {},
+                                com.sipun.sonora.ui.theme.SonoraMenuQuickAction(Icons.Default.Album, "Favorite") {},
+                                com.sipun.sonora.ui.theme.SonoraMenuQuickAction(Icons.Default.Album, "Info") {},
+                            ),
+                            items = labels.mapIndexed { idx, label ->
+                                com.sipun.sonora.ui.theme.SonoraMenuItem(
+                                    icon = Icons.Default.Album,
+                                    label = label,
+                                    subtitle = if (idx < 2) "Subtitle $idx" else null,
+                                    dividerAbove = idx == 2 || idx == 6 || idx == 7,
+                                    destructive = idx == 7,
+                                    onClick = {},
+                                )
+                            },
+                            onDismiss = {},
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        labels.forEach { label ->
+            composeRule.onNodeWithText(label).assertIsDisplayed()
+        }
+        assertTrue(com.sipun.sonora.ui.theme.floatingMenuMaxHeightDp(882f) == 798f)
+        assertTrue(com.sipun.sonora.ui.theme.floatingMenuMaxHeightDp(200f) == 240f)
+    }
+
+    @Test
+    fun songMoreButton_withSharedOverlayHost_invokesItemActionAndCloses() {
+        val prefs = SonoraPreferences(context)
+        val songA = com.sipun.sonora.domain.Song(
+            id = 9101L,
+            title = "Track A",
+            artist = "Aria Sen",
+            album = "Night Drive",
+            durationMs = 180_000L,
+            uri = "content://media/external/audio/media/9101",
+        )
+        val songB = songA.copy(id = 9102L, title = "Track B", album = "Lossless Sessions")
+        var openedAlbum: String? = null
+        composeRule.setContent {
+            SonoraTheme {
+                val overlayHost = androidx.compose.runtime.remember {
+                    com.sipun.sonora.ui.theme.GlassOverlayHost()
+                }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.sipun.sonora.ui.theme.LocalGlassOverlayHost provides overlayHost,
+                ) {
+                    androidx.compose.foundation.layout.Box {
+                        Column {
+                            com.sipun.sonora.ui.components.SongMoreButton(
+                                song = songA,
+                                preferences = prefs,
+                                onOpenAlbum = { openedAlbum = it },
+                            )
+                            com.sipun.sonora.ui.components.SongMoreButton(
+                                song = songB,
+                                preferences = prefs,
+                            )
+                        }
+                        overlayHost.content?.invoke()
+                    }
+                }
+            }
+        }
+
+        composeRule.onAllNodes(androidx.compose.ui.test.hasContentDescription(context.getString(R.string.more_options)))[0].performClick()
+        composeRule.onNodeWithText(context.getString(R.string.open_album)).assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 2_000L) { openedAlbum != null }
+        assertEquals("Night Drive", openedAlbum)
+    }
+
+    @Test
+    fun sonoraHostedGlassDialog_rendersAboveBackdropAndClosesViaButton() {
+        val open = androidx.compose.runtime.mutableStateOf(true)
+        composeRule.setContent {
+            SonoraTheme {
+                val backdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
+                val overlayHost = androidx.compose.runtime.remember {
+                    com.sipun.sonora.ui.theme.GlassOverlayHost()
+                }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.sipun.sonora.ui.theme.LocalGlassBackdrop provides backdrop,
+                    com.sipun.sonora.ui.theme.LocalInsideGlassBackdrop provides false,
+                    com.sipun.sonora.ui.theme.LocalGlassOverlayHost provides overlayHost,
+                ) {
+                    androidx.compose.foundation.layout.Box {
+                        com.sipun.sonora.ui.theme.SonoraBackdropBox(backdrop = backdrop) {
+                            Text("Underlying screen")
+                        }
+                        if (open.value) {
+                            com.sipun.sonora.ui.theme.SonoraHostedGlassDialog(
+                                onDismiss = { open.value = false },
+                            ) {
+                                Column {
+                                    Text("Glass Info Title")
+                                    ConcentricPillButton(
+                                        onClick = { open.value = false },
+                                    ) {
+                                        Text(context.getString(R.string.action_close))
+                                    }
+                                }
+                            }
+                        }
+                        overlayHost.content?.invoke()
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Glass Info Title").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.action_close)).performClick()
+        composeRule.waitUntil(timeoutMillis = 2_000L) { !open.value }
+    }
+
+    @Test
+    fun glassLyricsHeader_omitsRetryAndHandlesFavoriteAndClose() {
+        var toggledFavorite = false
+        var closed = false
+        val song = com.sipun.sonora.domain.Song(
+            id = 42L,
+            title = "Velvet Static",
+            artist = "The Glass Trio",
+            album = "Night Drive",
+            durationMs = 195_000L,
+            uri = "content://media/external/audio/media/42",
+        )
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.feature.lyrics.GlassLyricsHeaderRow(
+                    song = song,
+                    artworkData = null,
+                    favorite = false,
+                    onToggleFavorite = { toggledFavorite = true },
+                    onClose = { closed = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Velvet Static").assertIsDisplayed()
+        composeRule.onNodeWithText("The Glass Trio").assertIsDisplayed()
+        composeRule.onAllNodes(
+            androidx.compose.ui.test.hasContentDescription(context.getString(R.string.lyrics_retry)),
+        ).assertCountEquals(0)
+        composeRule.onNodeWithContentDescription(context.getString(R.string.action_quick_favorite)).performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.action_close)).performClick()
+        assertTrue(toggledFavorite)
+        assertTrue(closed)
+    }
+
+    @Test
+    fun glassImmersiveLyricsList_rendersLinesAndSeeksOnTap() {
+        var seekedMs = -1L
+        val sampleLyrics = com.sipun.sonora.data.lyrics.Lyrics(
+            synced = true,
+            lines = listOf(
+                com.sipun.sonora.data.lyrics.LyricsLine("Iss se zyada tujhe aur", 0L),
+                com.sipun.sonora.data.lyrics.LyricsLine("chahoon toh kya", 3_500L),
+                com.sipun.sonora.data.lyrics.LyricsLine("Bas saare gham mein jaana", 7_000L),
+            ),
+        )
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.feature.lyrics.ImmersiveLyricsList(
+                    lyrics = sampleLyrics,
+                    positionMs = 4_800L,
+                    isPlaying = false,
+                    onSeek = { seekedMs = it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("chahoon toh kya").assertIsDisplayed()
+        composeRule.onNodeWithText("Bas saare gham mein jaana").performClick()
+        assertEquals(7_000L, seekedMs)
+    }
+
+    @Test
+    fun queueDialog_rendersInsideGlassOverlayHostAndCloses() {
+        val open = androidx.compose.runtime.mutableStateOf(true)
+        val song = com.sipun.sonora.domain.Song(
+            id = 77L,
+            title = "Midnight Echo",
+            artist = "Aria",
+            album = "Neon",
+            durationMs = 180_000L,
+            uri = "content://media/external/audio/media/77",
+        )
+        composeRule.setContent {
+            SonoraTheme {
+                val backdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
+                val overlayHost = androidx.compose.runtime.remember {
+                    com.sipun.sonora.ui.theme.GlassOverlayHost()
+                }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.sipun.sonora.ui.theme.LocalGlassBackdrop provides backdrop,
+                    com.sipun.sonora.ui.theme.LocalInsideGlassBackdrop provides false,
+                    com.sipun.sonora.ui.theme.LocalGlassOverlayHost provides overlayHost,
+                ) {
+                    androidx.compose.foundation.layout.Box {
+                        com.sipun.sonora.ui.theme.SonoraBackdropBox(backdrop = backdrop) {
+                            Text("Now playing host")
+                        }
+                        if (open.value) {
+                            com.sipun.sonora.feature.nowplaying.QueueDialog(
+                                queue = listOf(song),
+                                currentIndex = 0,
+                                onSelect = {},
+                                onRemove = {},
+                                onClear = {},
+                                onDismiss = { open.value = false },
+                            )
+                        }
+                        overlayHost.content?.invoke()
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Midnight Echo").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.action_close)).performClick()
+        composeRule.waitUntil(timeoutMillis = 2_000L) { !open.value }
+    }
+
+    @Test
+    fun crossfadeSelector_reportsIntegerSecondsCleanly() {
+        val selected = androidx.compose.runtime.mutableIntStateOf(4)
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.feature.settings.CrossfadeSelector(
+                    seconds = selected.intValue,
+                    onSecondsChange = { selected.intValue = it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("4 seconds").assertIsDisplayed()
+        composeRule.onNodeWithText("1 s").assertIsDisplayed()
+        composeRule.onNodeWithText("12 s").assertIsDisplayed()
+    }
+
+    @Test
+    fun nonDismissibleGlassDialog_absorbsBackWithoutCallingDismiss() {
+        var dismissed = false
+        var parentBackHandled = false
+        composeRule.setContent {
+            SonoraTheme {
+                androidx.activity.compose.BackHandler(enabled = true) {
+                    parentBackHandled = true
+                }
+                com.sipun.sonora.ui.theme.SonoraGlassDialogOverlay(
+                    onDismiss = { dismissed = true },
+                    dismissOnBackdropClick = false,
+                ) {
+                    Text("Saving changes")
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Saving changes").assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        composeRule.waitForIdle()
+        assertTrue(!dismissed)
+        assertTrue(!parentBackHandled)
+    }
+
+    @Test
+    fun collectionDetailScreen_hasCleanHeaderGapAndGroupedSongs() {
+        val sampleSongs = listOf(
+            com.sipun.sonora.domain.Song(
+                id = 8001L,
+                title = "Ek Ladki Ko Dekha",
+                artist = "Kumar Sanu",
+                album = "1942 A Love Story",
+                durationMs = 260_000L,
+                uri = "content://media/external/audio/media/8001",
+            ),
+        )
+        var controller: com.sipun.sonora.player.PlayerController? = null
+        androidx.test.platform.app.InstrumentationRegistry
+            .getInstrumentation()
+            .runOnMainSync {
+                controller = com.sipun.sonora.player.PlayerController(context)
+            }
+        val activeController = controller ?: error("PlayerController init failed")
+        val prefs = SonoraPreferences(context)
+        try {
+            composeRule.setContent {
+                SonoraTheme {
+                    com.sipun.sonora.ui.components.CollectionDetailScreen(
+                        topBarTitle = "Album",
+                        emptyText = "Empty",
+                        heroTitle = "1942 A Love Story",
+                        heroMeta = "Kumar Sanu  •  1 song",
+                        circularArtwork = false,
+                        artworkContentDescription = "Album artwork",
+                        songs = sampleSongs,
+                        sortedSongs = sampleSongs,
+                        isLoading = false,
+                        currentSongId = 8001L,
+                        isPlaying = false,
+                        sortScope = com.sipun.sonora.feature.sorting.SongSortScope.ALBUM,
+                        sortOption = com.sipun.sonora.feature.sorting.SongSortOption.TITLE_ASC,
+                        onSortOptionSelected = {},
+                        trackSubtitle = { it.artist },
+                        trackActions = com.sipun.sonora.ui.components.SongActionConfig(showAlbum = false),
+                        preferences = prefs,
+                        playerController = activeController,
+                        onBack = {},
+                        onOpenNowPlaying = {},
+                    )
+                }
+            }
+
+            composeRule.waitForIdle()
+            val backBounds = composeRule.onNodeWithContentDescription(
+                context.getString(R.string.action_back),
+            ).fetchSemanticsNode().boundsInRoot
+            val titleBounds = composeRule.onNodeWithText("Album")
+                .fetchSemanticsNode().boundsInRoot
+            val gapPx = titleBounds.left - backBounds.right
+            val minGapPx = 12f * composeRule.density.density
+            assertTrue("Expected header gap >= 12dp ($minGapPx px), got $gapPx px", gapPx >= minGapPx)
+
+            composeRule.onNodeWithText("1942 A Love Story").assertIsDisplayed()
+            composeRule.onNodeWithText("Kumar Sanu  •  1 song").assertIsDisplayed()
+            composeRule.onNodeWithText(context.getString(R.string.playback_play)).assertIsDisplayed()
+            composeRule.onNodeWithText(context.getString(R.string.playback_shuffle)).assertIsDisplayed()
+            composeRule.onNodeWithText("Ek Ladki Ko Dekha").assertIsDisplayed()
+        } finally {
+            androidx.test.platform.app.InstrumentationRegistry
+                .getInstrumentation()
+                .runOnMainSync { activeController.release() }
+        }
+    }
+
+    @Test
+    fun favoriteQuickAction_triggersLottieBurstOnceAndDismisses() {
+        val open = androidx.compose.runtime.mutableStateOf(true)
+        var toggleCount = 0
+        composeRule.setContent {
+            SonoraTheme {
+                val backdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.sipun.sonora.ui.theme.LocalGlassBackdrop provides backdrop,
+                    com.sipun.sonora.ui.theme.LocalInsideGlassBackdrop provides false,
+                ) {
+                    androidx.compose.foundation.layout.Box {
+                        com.sipun.sonora.ui.theme.SonoraBackdropBox(backdrop = backdrop) {
+                            Text("Backdrop")
+                        }
+                        if (open.value) {
+                            com.sipun.sonora.ui.theme.SonoraFloatingGlassMenu(
+                                quickActions = listOf(
+                                    com.sipun.sonora.ui.theme.SonoraMenuQuickAction(
+                                        icon = Icons.Default.Album,
+                                        label = "Favorite",
+                                        active = false,
+                                        favoriteLottie = true,
+                                        onClick = { toggleCount += 1 },
+                                    ),
+                                ),
+                                items = emptyList(),
+                                onDismiss = { open.value = false },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Favorite").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) { toggleCount == 1 }
+        composeRule.mainClock.advanceTimeBy(1_600L)
+        composeRule.waitUntil(timeoutMillis = 5_000L) { !open.value }
+        assertTrue("Expected single favorite toggle, got $toggleCount", toggleCount == 1)
     }
 }

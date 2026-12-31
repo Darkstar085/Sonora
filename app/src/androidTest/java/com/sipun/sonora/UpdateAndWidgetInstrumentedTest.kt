@@ -28,7 +28,9 @@ class UpdateAndWidgetInstrumentedTest {
 
     @Before
     fun setUp() {
-        savedUpdatePrefs = context.getSharedPreferences("app_updates", Context.MODE_PRIVATE).all.toMap()
+        val prefs = context.getSharedPreferences("app_updates", Context.MODE_PRIVATE)
+        savedUpdatePrefs = prefs.all.toMap()
+        prefs.edit().clear().commit()
     }
 
     @After
@@ -74,12 +76,56 @@ class UpdateAndWidgetInstrumentedTest {
         store.markNotified(context, "v9.9")
         assertTrue(store.wasNotified(context, "v9.9"))
 
+        assertFalse(store.isAwaitingInstallPermission(context))
+        store.setAwaitingInstallPermission(context, true)
+        assertTrue(store.isAwaitingInstallPermission(context))
+
+        assertTrue(store.shouldAutoCheck(context, nowMs = 1_000L, minIntervalMs = 120_000L))
+        store.markAutoChecked(context, nowMs = 1_000L)
+        assertFalse(store.shouldAutoCheck(context, nowMs = 60_000L, minIntervalMs = 120_000L))
+        assertTrue(store.shouldAutoCheck(context, nowMs = 121_000L, minIntervalMs = 120_000L))
+
         context.getSharedPreferences("app_updates", Context.MODE_PRIVATE)
             .edit().putString("pending_digest", "md5:1234").commit()
         assertNull(store.get(context))
 
         store.clear(context)
         assertNull(store.get(context))
+        assertFalse(store.isAwaitingInstallPermission(context))
+    }
+
+    @Test
+    fun updateManager_cleanupObsoleteFiles_keepsActiveApkAndDeletesInstalledOrStale() {
+        val updatesDir = File(context.filesDir, "updates").apply { mkdirs() }
+        val activeApk = File(updatesDir, "Sonora_v9.9.apk").apply { writeText("active") }
+        val activePart = File(updatesDir, "Sonora_v9.9.apk.part").apply { writeText("partial") }
+        val staleApk = File(updatesDir, "Sonora_v1.0.apk").apply { writeText("old") }
+        try {
+            val update = AppUpdate(
+                tag = "v9.9",
+                version = "9.9",
+                name = "Sonora 9.9",
+                notes = "Test",
+                downloadUrl = "https://example.com/Sonora_v9.9.apk",
+                fileName = "Sonora_v9.9.apk",
+                size = 6L,
+                digest = "sha256:" + "b".repeat(64),
+                releaseDate = "Dec 31, 2026",
+            )
+            com.sipun.sonora.core.update.UpdateManager.savePendingUpdate(context, update)
+            com.sipun.sonora.core.update.UpdateManager.cleanupObsoleteFiles(context)
+            assertTrue(activeApk.exists())
+            assertTrue(activePart.exists())
+            assertFalse(staleApk.exists())
+
+            com.sipun.sonora.core.update.UpdateManager.clearPendingUpdate(context)
+            com.sipun.sonora.core.update.UpdateManager.cleanupObsoleteFiles(context)
+            assertFalse(activeApk.exists())
+            assertFalse(activePart.exists())
+            assertFalse(updatesDir.exists())
+        } finally {
+            updatesDir.deleteRecursively()
+        }
     }
 
     @Test

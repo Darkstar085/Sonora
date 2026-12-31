@@ -37,6 +37,8 @@ object UpdateManager {
     internal const val MANIFEST_URL =
         "https://github.com/" + REPOSITORY + "/releases/latest/download/app-release.json"
 
+    private const val AUTO_CHECK_INTERVAL_MS = 2 * 60_000L
+
     private val releaseClient = UpdateReleaseClient()
     private val pendingStore = PendingUpdateStore()
 
@@ -67,23 +69,6 @@ object UpdateManager {
         return pending
     }
 
-    suspend fun getValidatedPendingUpdate(context: Context): AppUpdate? =
-        withContext(Dispatchers.IO) {
-            val pending = getPendingUpdate(context) ?: return@withContext null
-            try {
-                val validated = releaseClient.validatePending(currentVersion(context), pending)
-                if (validated == null) {
-                    clearPendingUpdate(context)
-                    null
-                } else {
-                    savePendingUpdate(context, validated)
-                    validated
-                }
-            } catch (_: Exception) {
-                pending
-            }
-        }
-
     fun getDownloadedUpdate(context: Context): AppUpdate? {
         val update = getPendingUpdate(context) ?: return null
         val apk = File(File(context.filesDir, "updates"), update.fileName)
@@ -103,6 +88,34 @@ object UpdateManager {
 
     fun markNotified(context: Context, tag: String) {
         pendingStore.markNotified(context, tag)
+    }
+
+    fun setAwaitingInstallPermission(context: Context, awaiting: Boolean) {
+        pendingStore.setAwaitingInstallPermission(context, awaiting)
+    }
+
+    fun isAwaitingInstallPermission(context: Context): Boolean =
+        pendingStore.isAwaitingInstallPermission(context)
+
+    fun shouldAutoCheck(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean =
+        pendingStore.shouldAutoCheck(context, nowMs, AUTO_CHECK_INTERVAL_MS)
+
+    fun markAutoChecked(context: Context, nowMs: Long = System.currentTimeMillis()) {
+        pendingStore.markAutoChecked(context, nowMs)
+    }
+
+    fun cleanupObsoleteFiles(context: Context) {
+        val updateDir = File(context.filesDir, "updates")
+        if (!updateDir.isDirectory) return
+        val activeFileName = getPendingUpdate(context)?.fileName
+        updateDir.listFiles()?.forEach { file ->
+            val keep = activeFileName != null &&
+                (file.name == activeFileName || file.name == "$activeFileName.part")
+            if (!keep) file.deleteRecursively()
+        }
+        if (updateDir.listFiles().isNullOrEmpty()) {
+            updateDir.delete()
+        }
     }
 
     fun enqueuePeriodicCheck(context: Context) {
