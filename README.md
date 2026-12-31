@@ -144,15 +144,15 @@ below.
 | Design             | Material 3 / M3 Expressive   |
 | Android foundation | AndroidX                     |
 | Navigation         | Navigation Compose 2.10.2    |
-| Playback           | AndroidX Media3 1.11.1       |
+| Playback           | AndroidX Media3 1.11.2       |
 | Background work    | WorkManager 2.12.0           |
-| Image loading      | Coil 3.6.3                   |
+| Image loading      | Coil 3.7.0                   |
 | Liquid glass       | Vitro 0.1.0                  |
 | Animations         | Lottie 6.7.1                 |
 | Lyrics             | LRCLIB                       |
-| Metadata           | jaudiotagger-kt 1.0.1        |
+| Metadata           | jaudiotagger-kt 1.0.2        |
 | Serialization      | Kotlinx Serialization 1.13.0 |
-| Build              | Gradle 9.9.3 + AGP 9.5.3     |
+| Build              | Gradle 9.9.4 + AGP 9.5.3     |
 | Java               | Java 17                      |
 | Minimum Android    | Android 10 / API 29          |
 | Compile / Target   | Android API 37               |
