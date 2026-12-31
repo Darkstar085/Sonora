@@ -33,33 +33,56 @@ A local-first, privacy-friendly music player for Android, built around your loca
 ### Home
 
 <p align="center">
-  <img src=".github/assets/home_idle.png" width="31%" alt="Sonora Home with playback idle">
-  <img src=".github/assets/home_play.png" width="31%" alt="Sonora Home during playback">
-  <img src=".github/assets/home_recent.png" width="31%" alt="Sonora recently added and listening history">
+  <img src=".github/assets/home-idle.png" width="31%" alt="Sonora Home with playback idle">
+  <img src=".github/assets/home-now-playing.png" width="31%" alt="Sonora Home during playback">
+  <img src=".github/assets/home-recent.png" width="31%" alt="Sonora recently added and listening history">
 </p>
 
 ### Library
 
 <p align="center">
-  <img src=".github/assets/songs.png" width="31%" alt="Sonora songs">
-  <img src=".github/assets/albums.png" width="31%" alt="Sonora albums">
-  <img src=".github/assets/artists.png" width="31%" alt="Sonora artists">
+  <img src=".github/assets/songs.png" width="31%" alt="Sonora songs list with index rail">
+  <img src=".github/assets/albums.png" width="31%" alt="Sonora albums grid">
+  <img src=".github/assets/artists.png" width="31%" alt="Sonora artists grid">
 </p>
 
-### Playback
+### Playback & Lyrics
 
 <p align="center">
-  <img src=".github/assets/nowplaying.png" width="31%" alt="Sonora Now Playing screen">
-  <img src=".github/assets/nowplaying_more.png" width="31%" alt="Sonora Now Playing additional controls">
-  <img src=".github/assets/lyrics.png" width="31%" alt="Sonora lyrics">
+  <img src=".github/assets/now-playing.png" width="31%" alt="Sonora Now Playing screen with audio badges">
+  <img src=".github/assets/now-playing-menu.png" width="31%" alt="Sonora Now Playing glass menu">
+  <img src=".github/assets/lyrics.png" width="31%" alt="Sonora synced lyrics viewer">
 </p>
 
 ### Settings & Personalization
 
 <p align="center">
   <img src=".github/assets/settings.png" width="31%" alt="Sonora settings">
+  <img src=".github/assets/settings-glass.png" width="31%" alt="Sonora liquid glass and Now Playing settings">
   <img src=".github/assets/about.png" width="31%" alt="Sonora About screen">
 </p>
+
+<details>
+<summary>More screenshots</summary>
+
+#### Album, Artist & Song Info
+
+<p align="center">
+  <img src=".github/assets/album-detail.png" width="31%" alt="Sonora album detail screen">
+  <img src=".github/assets/artist-detail.png" width="31%" alt="Sonora artist detail screen">
+  <img src=".github/assets/song-info.png" width="31%" alt="Sonora Song Info dialog">
+</p>
+
+#### More Settings
+
+<p align="center">
+  <img src=".github/assets/settings-appearance.png" width="23%" alt="Sonora appearance and color settings">
+  <img src=".github/assets/settings-playback.png" width="23%" alt="Sonora playback and audio settings">
+  <img src=".github/assets/settings-folders.png" width="23%" alt="Sonora excluded folders dialog">
+  <img src=".github/assets/settings-permissions.png" width="23%" alt="Sonora permissions settings">
+</p>
+
+</details>
 
 
 ---
@@ -78,14 +101,14 @@ A local-first, privacy-friendly music player for Android, built around your loca
 
 ### Playback
 
-- Media3-powered playback with queue, previous/next, shuffle, and repeat controls
+- Media3-powered playback with queue, previous/next, shuffle, and repeat controls (including built-in ALAC decoding)
 - Gapless playback and adjustable crossfade transitions
 - Optional resume playback, playback-position memory, and listening history
 - Optional ReplayGain volume normalization (Off, Track, or Album) with preamp gain slider and peak limiting
 - Optional keep-screen-awake setting
 - Playback speed controls, background playback, and system media controls
 - Resume playback after transient audio-focus interruptions, including phone calls
-- Now Playing seek bar with tactile thumb lift and compact audio format badges
+- Now Playing seek bar with tactile thumb lift and audio format badges (including ALAC, bit depth, and CBR/VBR)
 - Mini player with full-height feathered progress tide
 - Media notification and 4×2, 4×1, and 2×2 artwork-tinted frosted glass home-screen widgets
 - Open audio files directly from compatible file managers
@@ -124,6 +147,7 @@ A local-first, privacy-friendly music player for Android, built around your loca
 - Manage media, notification, metadata-editing, and related permissions
 - Use Android MediaStore confirmation requests when deleting audio on Android 11 and newer
 - Automatic update checks on app open and in the background, verified APK installation with resume-after-permission support, temporary APK cleanup after install, and update notifications
+- About page with in-app update check, MIT license sheet, and support links (UPI, PayPal, and Ko-fi)
 - Theme-aware settings and dialogs throughout the app
 
 ---
@@ -220,9 +244,7 @@ shared services and reusable UI live in their own packages.
 │       │   │   ├── feature/
 │       │   │   │   ├── album/
 │       │   │   │   ├── artist/
-│       │   │   │   ├── favorites/
 │       │   │   │   ├── home/
-│       │   │   │   ├── library/
 │       │   │   │   ├── lyrics/
 │       │   │   │   ├── nowplaying/
 │       │   │   │   ├── playlists/
@@ -235,7 +257,7 @@ shared services and reusable UI live in their own packages.
 │       │   │   │   ├── onboarding/
 │       │   │   │   ├── theme/
 │       │   │   │   └── update/
-│       │   │   └── widget/              # Home-screen widget provider
+│       │   │   └── widget/              # Home-screen widgets (4x2, 4x1, 2x2)
 │       │   └── res/                     # Drawables, layouts, strings, themes, XML resources
 │       ├── test/                        # Local unit tests (update, lyrics, colors, UI helpers)
 │       └── androidTest/                 # Instrumented and Compose UI tests with fixtures
@@ -261,7 +283,7 @@ shared services and reusable UI live in their own packages.
 - **`feature`** contains screens organized around library, playback, lyrics, settings, and other app
   features.
 - **`navigation`**, **`player`**, **`ui`**, and **`widget`** own app navigation, Media3 playback,
-  shared visual components, and the home-screen widget.
+  shared visual components, and the home-screen widgets.
 - **`app/src/test`** and **`app/src/androidTest`** contain local unit tests and Android
   instrumentation tests.
 
