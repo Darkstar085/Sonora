@@ -390,67 +390,62 @@ class SonoraPlaybackService : MediaSessionService() {
     }
 
     private fun applyNormalization(player: ExoPlayer, metadata: Metadata) {
-        if (!preferences.normalizeVolume()) {
+        val mode = preferences.replayGainMode()
+        if (mode == com.sipun.sonora.data.media.ReplayGainMode.OFF) {
             clearNormalization(player)
             return
         }
 
-        var gainDb: Float? = null
-        var peak: Float? = null
+        var trackGain: Float? = null
+        var albumGain: Float? = null
+        var trackPeak: Float? = null
+        var albumPeak: Float? = null
 
         for (index in 0 until metadata.length()) {
             when (val entry = metadata[index]) {
                 is TextInformationFrame -> {
-                    when (val key = entry.description?.trim()?.uppercase()) {
-                        "REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_ALBUM_GAIN" -> {
-                            if (gainDb == null || key == "REPLAYGAIN_TRACK_GAIN") {
-                                gainDb = entry.values.firstOrNull()?.let(::parseGainDb)
-                            }
-                        }
-
-                        "REPLAYGAIN_TRACK_PEAK", "REPLAYGAIN_ALBUM_PEAK" -> {
-                            if (peak == null || key == "REPLAYGAIN_TRACK_PEAK") {
-                                peak = entry.values.firstOrNull()?.toFloatOrNull()
-                            }
-                        }
+                    when (entry.description?.trim()?.uppercase()) {
+                        "REPLAYGAIN_TRACK_GAIN" -> trackGain = entry.values.firstOrNull()?.let(::parseGainDb)
+                        "REPLAYGAIN_ALBUM_GAIN" -> albumGain = entry.values.firstOrNull()?.let(::parseGainDb)
+                        "REPLAYGAIN_TRACK_PEAK" -> trackPeak = entry.values.firstOrNull()?.toFloatOrNull()
+                        "REPLAYGAIN_ALBUM_PEAK" -> albumPeak = entry.values.firstOrNull()?.toFloatOrNull()
                     }
                 }
 
                 is androidx.media3.extractor.metadata.vorbis.VorbisComment -> {
                     when (entry.key.trim().uppercase()) {
-                        "REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_ALBUM_GAIN" -> {
-                            if (gainDb == null || entry.key.equals("REPLAYGAIN_TRACK_GAIN", true)) {
-                                gainDb = parseGainDb(entry.value)
-                            }
-                        }
-
-                        "REPLAYGAIN_TRACK_PEAK", "REPLAYGAIN_ALBUM_PEAK" -> {
-                            if (peak == null || entry.key.equals("REPLAYGAIN_TRACK_PEAK", true)) {
-                                peak = entry.value.toFloatOrNull()
-                            }
-                        }
+                        "REPLAYGAIN_TRACK_GAIN" -> trackGain = parseGainDb(entry.value)
+                        "REPLAYGAIN_ALBUM_GAIN" -> albumGain = parseGainDb(entry.value)
+                        "REPLAYGAIN_TRACK_PEAK" -> trackPeak = entry.value.toFloatOrNull()
+                        "REPLAYGAIN_ALBUM_PEAK" -> albumPeak = entry.value.toFloatOrNull()
                     }
                 }
 
                 is Mp3InfoReplayGain -> {
                     val radioField = listOfNotNull(entry.field1, entry.field2)
                         .firstOrNull { it.name == Mp3InfoReplayGain.GainField.NAME_RADIO }
-                    if (radioField != null) {
-                        gainDb = radioField.gain
-                    }
-                    if (entry.peak > 0f) peak = entry.peak
+                    val albumField = listOfNotNull(entry.field1, entry.field2)
+                        .firstOrNull { it.name == Mp3InfoReplayGain.GainField.NAME_AUDIOPHILE }
+                    if (radioField != null && trackGain == null) trackGain = radioField.gain
+                    if (albumField != null && albumGain == null) albumGain = albumField.gain
+                    if (entry.peak > 0f && trackPeak == null) trackPeak = entry.peak
                 }
             }
         }
 
-        val gain = gainDb ?: run {
+        val info = com.sipun.sonora.data.media.ReplayGainInfo(
+            trackGainDb = trackGain,
+            albumGainDb = albumGain,
+            trackPeak = trackPeak,
+            albumPeak = albumPeak,
+        )
+        val safeGain = com.sipun.sonora.data.media.AudioTechnicalInfo.computeSafeReplayGainDb(
+            mode = mode,
+            info = info,
+            preampDb = preferences.replayGainPreampDb(),
+        ) ?: run {
             clearNormalization(player)
             return
-        }
-        val safeGain = if (gain > 0f && peak != null && peak > 0f) {
-            minOf(gain, -20f * log10(peak))
-        } else {
-            gain
         }
 
         if (safeGain <= 0f) {

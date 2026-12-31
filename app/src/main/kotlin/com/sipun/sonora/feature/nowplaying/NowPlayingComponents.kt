@@ -403,52 +403,6 @@ internal fun QueueDialog(
 }
 
 @Composable
-internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
-    SonoraHostedGlassDialog(onDismiss = onDismiss) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(max = 520.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(22.dp)
-        ) {
-            DialogTitle(stringResource(R.string.song_info))
-            Spacer(Modifier.height(16.dp))
-            SongInfoItem(stringResource(R.string.metadata_title), song.title)
-            SongInfoItem(stringResource(R.string.metadata_artist), song.artist)
-            SongInfoItem(stringResource(R.string.metadata_album), song.album)
-            song.genre?.let { SongInfoItem(stringResource(R.string.metadata_genre), it) }
-            song.year?.let { SongInfoItem(stringResource(R.string.metadata_year), it.toString()) }
-            song.trackNumber?.let { SongInfoItem(stringResource(R.string.metadata_track), it.toString()) }
-            song.folder?.let { SongInfoItem(stringResource(R.string.metadata_folder), it) }
-            DialogCloseButton(onDismiss)
-        }
-    }
-}
-
-@Composable
-private fun SongInfoItem(label: String, value: String) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 7.dp)
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
 private fun dialogSurfaceColor(): Color {
     return if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
         MaterialTheme.colorScheme.surface

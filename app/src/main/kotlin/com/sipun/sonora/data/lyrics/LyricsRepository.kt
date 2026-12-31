@@ -64,6 +64,9 @@ internal class LyricsRepository(context: Context) {
         cache.remove(cacheKey(song))
     }
 
+    fun hasCached(song: Song): Boolean =
+        cache.get(cacheKey(song))?.lines?.isNotEmpty() == true
+
     private fun cacheKey(song: Song): String =
         "lrclib-v3|" + listOf(song.title, song.artist, song.album, (song.durationMs / 1_000L).toString())
             .joinToString("|") { it.trim().lowercase(Locale.ROOT) }

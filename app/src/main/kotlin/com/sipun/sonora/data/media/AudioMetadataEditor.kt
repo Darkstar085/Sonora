@@ -45,6 +45,7 @@ data class EditableSongMetadata(
     val copyright: String,
     val bpm: Int?,
     val artworkData: ByteArray? = null,
+    val artworkSlots: Map<Int, ArtworkSlotInfo> = emptyMap(),
 )
 
 class MediaWriteAccessRequiredException : Exception()
@@ -118,7 +119,18 @@ object AudioMetadataEditor {
                     lyrics = value(FieldKey.LYRICS),
                     copyright = value(FieldKey.COPYRIGHT),
                     bpm = value(FieldKey.BPM).toIntOrNull(),
-                    artworkData = tag.artworks.firstOrNull()?.data,
+                    artworkData = tag.artworks.firstOrNull { it.pictureType == AudioTechnicalInfo.PICTURE_TYPE_FRONT }?.data
+                        ?: tag.artworks.firstOrNull()?.data,
+                    artworkSlots = tag.artworks.associate { art ->
+                        art.pictureType to ArtworkSlotInfo(
+                            pictureType = art.pictureType,
+                            width = art.width,
+                            height = art.height,
+                            sizeBytes = art.data.size,
+                            mimeType = art.mimeType,
+                            data = art.data,
+                        )
+                    },
                 )
             } finally {
                 temp.delete()
@@ -131,7 +143,13 @@ object AudioMetadataEditor {
         metadata: EditableSongMetadata,
         artworkUri: Uri?,
         artworkChanged: Boolean,
+        artworkUpdates: Map<Int, Uri?>? = null,
     ) = withContext(Dispatchers.IO) {
+        val effectiveUpdates = artworkUpdates ?: if (artworkChanged) {
+            mapOf(AudioTechnicalInfo.PICTURE_TYPE_FRONT to artworkUri)
+        } else {
+            emptyMap()
+        }
         val resolver = context.contentResolver
         val audioUri = song.uri.toUri()
         val audioTemp = File.createTempFile(
@@ -144,16 +162,7 @@ object AudioMetadataEditor {
             audioSuffix(context, audioUri),
             context.cacheDir,
         )
-        val imageTemp = if (artworkChanged && artworkUri != null) {
-            File.createTempFile(
-                "sonora-art-",
-                imageSuffix(context, artworkUri),
-                context.cacheDir,
-            )
-        } else null
-        val normalizedImageTemp = if (imageTemp != null) {
-            File.createTempFile("sonora-art-normalized-", ".jpg", context.cacheDir)
-        } else null
+        val tempFiles = mutableListOf<File>()
 
         try {
             resolver.openInputStream(audioUri).use { input ->
@@ -180,28 +189,43 @@ object AudioMetadataEditor {
             writeField(tag, FieldKey.COPYRIGHT, metadata.copyright)
             writeField(tag, FieldKey.BPM, metadata.bpm?.toString().orEmpty())
 
-            if (artworkChanged) {
-                tag.clearArtworks()
-                if (artworkUri != null && imageTemp != null) {
-                    resolver.openInputStream(artworkUri).use { input ->
-                        requireNotNull(input) { context.getString(R.string.metadata_error_read_artwork) }
-                        imageTemp.outputStream().use { output -> input.copyTo(output) }
-                    }
-                    val normalizedArtwork = requireNotNull(normalizedImageTemp)
-                    normalizeArtworkToJpeg(context, imageTemp, normalizedArtwork)
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(normalizedArtwork.absolutePath, bounds)
-                    tag.setArtwork(
-                        Artwork(
+            if (effectiveUpdates.isNotEmpty()) {
+                val existingArtworks = tag.artworks.toList()
+                val encodedUpdates = mutableMapOf<Int, Artwork?>()
+                effectiveUpdates.forEach { (pictureType, slotUri) ->
+                    if (slotUri == null) {
+                        encodedUpdates[pictureType] = null
+                    } else {
+                        val imageTemp = File.createTempFile(
+                            "sonora-art-",
+                            imageSuffix(context, slotUri),
+                            context.cacheDir,
+                        ).also(tempFiles::add)
+                        val normalizedArtwork = File.createTempFile(
+                            "sonora-art-normalized-",
+                            ".jpg",
+                            context.cacheDir,
+                        ).also(tempFiles::add)
+                        resolver.openInputStream(slotUri).use { input ->
+                            requireNotNull(input) { context.getString(R.string.metadata_error_read_artwork) }
+                            imageTemp.outputStream().use { output -> input.copyTo(output) }
+                        }
+                        normalizeArtworkToJpeg(context, imageTemp, normalizedArtwork)
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(normalizedArtwork.absolutePath, bounds)
+                        encodedUpdates[pictureType] = Artwork(
                             data = normalizedArtwork.readBytes(),
                             mimeType = "image/jpeg",
-                            pictureType = PictureTypes.DEFAULT_ID,
+                            pictureType = pictureType,
                             width = bounds.outWidth,
                             height = bounds.outHeight,
                             colourDepth = 24,
-                        ),
-                    )
+                        )
+                    }
                 }
+                val merged = AudioTechnicalInfo.mergeArtworkSlots(existingArtworks, encodedUpdates)
+                tag.clearArtworks()
+                merged.forEach(tag::addArtwork)
             }
 
             AudioTagger.write(audioPath, tag)
@@ -258,8 +282,68 @@ object AudioMetadataEditor {
         } finally {
             audioTemp.delete()
             backupTemp.delete()
-            imageTemp?.delete()
-            normalizedImageTemp?.delete()
+            tempFiles.forEach(File::delete)
+        }
+    }
+
+    fun formatLyricsAsLrc(lyrics: com.sipun.sonora.data.lyrics.Lyrics): String =
+        lyrics.lines.joinToString("\n") { line ->
+            val startMs = line.startMs
+            if (lyrics.synced && startMs != null && startMs >= 0L) {
+                val mins = (startMs / 60_000L)
+                val secs = (startMs % 60_000L) / 1_000L
+                val centis = (startMs % 1_000L) / 10L
+                String.format(java.util.Locale.US, "[%02d:%02d.%02d]%s", mins, secs, centis, line.text)
+            } else {
+                line.text
+            }
+        }
+
+    suspend fun embedLyrics(
+        context: Context,
+        song: Song,
+        lyricsText: String,
+    ) = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val audioUri = song.uri.toUri()
+        val audioTemp = File.createTempFile("sonora-lyrics-", audioSuffix(context, audioUri), context.cacheDir)
+        val backupTemp = File.createTempFile("sonora-lyrics-bak-", audioSuffix(context, audioUri), context.cacheDir)
+        try {
+            resolver.openInputStream(audioUri).use { input ->
+                requireNotNull(input) { context.getString(R.string.metadata_error_read_audio) }
+                audioTemp.outputStream().use { output -> input.copyTo(output) }
+            }
+            audioTemp.copyTo(backupTemp, overwrite = true)
+
+            val audioPath = Path(audioTemp.absolutePath)
+            val tag = AudioTagger.read(audioPath).tag
+            writeField(tag, FieldKey.LYRICS, lyricsText)
+            AudioTagger.write(audioPath, tag)
+
+            if (getWriteRequestIntentSender(context, audioUri) != null) {
+                throw MediaWriteAccessRequiredException()
+            }
+
+            try {
+                resolver.openOutputStream(audioUri, "wt").use { output ->
+                    requireNotNull(output) { context.getString(R.string.metadata_error_write_audio) }
+                    audioTemp.inputStream().use { input -> input.copyTo(output) }
+                }
+            } catch (e: SecurityException) {
+                throw MediaWriteAccessRequiredException()
+            } catch (e: Throwable) {
+                try {
+                    resolver.openOutputStream(audioUri, "wt")?.use { output ->
+                        backupTemp.inputStream().use { input -> input.copyTo(output) }
+                    }
+                } catch (_: Exception) {
+                }
+                throw e
+            }
+            com.sipun.sonora.data.lyrics.LyricsRepository(context).invalidate(song)
+        } finally {
+            audioTemp.delete()
+            backupTemp.delete()
         }
     }
 

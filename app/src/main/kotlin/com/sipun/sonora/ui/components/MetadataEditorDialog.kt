@@ -6,7 +6,14 @@ import androidx.core.net.toUri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,9 +80,13 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
     var lyrics by rememberSaveable(song.id) { mutableStateOf("") }
     var copyright by rememberSaveable(song.id) { mutableStateOf("") }
     var bpm by rememberSaveable(song.id) { mutableStateOf("") }
-    var artworkUri by rememberSaveable(song.id) { mutableStateOf<Uri?>(null) }
-    var embeddedArtwork by remember(song.id) { mutableStateOf<ByteArray?>(null) }
-    var artworkChanged by rememberSaveable(song.id) { mutableStateOf(false) }
+    var activeArtworkSlot by rememberSaveable(song.id) {
+        mutableIntStateOf(com.sipun.sonora.data.media.AudioTechnicalInfo.PICTURE_TYPE_FRONT)
+    }
+    var artworkSlots by remember(song.id) {
+        mutableStateOf<Map<Int, com.sipun.sonora.data.media.ArtworkSlotInfo>>(emptyMap())
+    }
+    var artworkUpdates by remember(song.id) { mutableStateOf<Map<Int, Uri?>>(emptyMap()) }
     var saving by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(!metadataLoaded) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -83,7 +94,7 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
     var saveRequest by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(song.id) {
-        if (!metadataLoaded || (!artworkChanged && embeddedArtwork == null)) {
+        if (!metadataLoaded || (artworkUpdates.isEmpty() && artworkSlots.isEmpty())) {
             runCatching { AudioMetadataEditor.read(context, song) }
                 .onSuccess { metadata ->
                     if (!metadataLoaded) {
@@ -103,8 +114,8 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
                         bpm = metadata.bpm?.toString().orEmpty()
                         metadataLoaded = true
                     }
-                    if (!artworkChanged) {
-                        embeddedArtwork = metadata.artworkData
+                    if (artworkUpdates.isEmpty()) {
+                        artworkSlots = metadata.artworkSlots
                     }
                 }
         }
@@ -140,6 +151,7 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
 
     LaunchedEffect(saveRequest) {
         if (saveRequest == 0) return@LaunchedEffect
+        val frontChanged = com.sipun.sonora.data.media.AudioTechnicalInfo.PICTURE_TYPE_FRONT in artworkUpdates
         val result = runCatching {
             AudioMetadataEditor.save(
                 context,
@@ -149,8 +161,9 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
                     year.toIntOrNull(), track.toIntOrNull(), disc.toIntOrNull(),
                     composer, comment, grouping, lyrics, copyright, bpm.toIntOrNull(),
                 ),
-                artworkUri,
-                artworkChanged,
+                artworkUri = null,
+                artworkChanged = frontChanged,
+                artworkUpdates = artworkUpdates,
             )
         }
         saving = false
@@ -163,7 +176,7 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
                     genre = genre.ifBlank { null },
                     year = year.toIntOrNull(),
                     trackNumber = track.toIntOrNull(),
-                    albumArtUri = if (artworkChanged) null else song.albumArtUri,
+                    albumArtUri = if (frontChanged) null else song.albumArtUri,
                 )
             )
             AndroidMusicRepository.notifyMetadataChanged()
@@ -196,9 +209,7 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
-            artworkUri = uri
-            embeddedArtwork = null
-            artworkChanged = true
+            artworkUpdates = artworkUpdates + (activeArtworkSlot to uri)
         }
     }
 
@@ -265,52 +276,151 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item {
-                        val preview: Any? = when {
-                            artworkChanged -> artworkUri ?: embeddedArtwork
-                            embeddedArtwork != null -> embeddedArtwork
-                            else -> null
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.metadata_artwork))
+                        val slotLabels = mapOf(
+                            com.sipun.sonora.data.media.AudioTechnicalInfo.PICTURE_TYPE_FRONT to stringResource(R.string.artwork_slot_front),
+                            com.sipun.sonora.data.media.AudioTechnicalInfo.PICTURE_TYPE_BACK to stringResource(R.string.artwork_slot_back),
+                            com.sipun.sonora.data.media.AudioTechnicalInfo.PICTURE_TYPE_DISC to stringResource(R.string.artwork_slot_disc),
+                            com.sipun.sonora.data.media.AudioTechnicalInfo.PICTURE_TYPE_ARTIST to stringResource(R.string.artwork_slot_artist),
+                        )
+                        fun slotPreview(type: Int): Any? =
+                            if (type in artworkUpdates) artworkUpdates[type] else artworkSlots[type]?.data
+
+                        val activePreview = slotPreview(activeArtworkSlot)
+                        val activeInfo = if (activeArtworkSlot in artworkUpdates) null else artworkSlots[activeArtworkSlot]
+                        val filledCount = com.sipun.sonora.data.media.AudioTechnicalInfo.supportedArtworkTypes.count { slotPreview(it) != null }
+                        val slotShape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    stringResource(R.string.metadata_artwork),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    "$filledCount / 4 slots",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (preview != null) {
-                                    AsyncImage(
-                                        model = preview,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(84.dp),
-                                        contentScale = ContentScale.Crop,
-                                    )
-                                } else {
-                                    Icon(
-                                        Icons.Default.Album,
-                                        null,
-                                        modifier = Modifier
-                                            .size(84.dp)
-                                            .accentGradientTint()
-                                    )
+                                Box(
+                                    modifier = Modifier
+                                        .size(84.dp)
+                                        .clip(slotShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (activePreview != null) {
+                                        AsyncImage(
+                                            model = activePreview,
+                                            contentDescription = slotLabels[activeArtworkSlot],
+                                            modifier = Modifier.size(84.dp),
+                                            contentScale = ContentScale.Crop,
+                                        )
+                                    } else {
+                                        Icon(
+                                            Icons.Default.Album,
+                                            null,
+                                            modifier = Modifier
+                                                .size(52.dp)
+                                                .accentGradientTint(),
+                                        )
+                                    }
                                 }
-                                Column(Modifier.padding(start = 12.dp)) {
+                                Column(
+                                    modifier = Modifier.padding(start = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    val infoText = if (activeInfo != null) {
+                                        val dims = if (activeInfo.width > 0 && activeInfo.height > 0) "${activeInfo.width}×${activeInfo.height} • " else ""
+                                        dims + com.sipun.sonora.data.media.AudioTechnicalInfo.formatFileSize(activeInfo.sizeBytes.toLong())
+                                    } else if (activePreview != null) {
+                                        slotLabels[activeArtworkSlot].orEmpty()
+                                    } else {
+                                        stringResource(R.string.artwork_slot_empty)
+                                    }
+                                    Text(
+                                        infoText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                     Button(onClick = { picker.launch("image/*") }) {
                                         Icon(Icons.Default.Edit, null)
                                         Text(
-                                            if (preview == null) stringResource(R.string.metadata_add_artwork)
-                                            else stringResource(R.string.metadata_change_artwork),
+                                            if (activePreview == null) stringResource(R.string.metadata_add_artwork)
+                                            else stringResource(R.string.artwork_replace_image),
                                             modifier = Modifier.padding(start = 6.dp),
                                         )
                                     }
-                                    if (preview != null) {
+                                    if (activePreview != null) {
                                         TextButton(onClick = {
-                                            artworkUri = null
-                                            embeddedArtwork = null
-                                            artworkChanged = true
+                                            artworkUpdates = artworkUpdates + (activeArtworkSlot to null)
                                         }) {
                                             Icon(
                                                 Icons.Default.Delete,
                                                 null,
-                                                modifier = Modifier.accentGradientTint()
+                                                modifier = Modifier.accentGradientTint(),
                                             )
                                             Text(stringResource(R.string.metadata_remove_artwork))
                                         }
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                com.sipun.sonora.data.media.AudioTechnicalInfo.supportedArtworkTypes.forEach { slotType ->
+                                    val thumb = slotPreview(slotType)
+                                    val selected = slotType == activeArtworkSlot
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .aspectRatio(1f)
+                                                .clip(slotShape)
+                                                .background(
+                                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                                                    slotShape,
+                                                )
+                                                .border(
+                                                    width = if (selected) 2.dp else 0.75.dp,
+                                                    color = if (selected) MaterialTheme.colorScheme.primary
+                                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                                                    shape = slotShape,
+                                                )
+                                                .clickable { activeArtworkSlot = slotType },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (thumb != null) {
+                                                AsyncImage(
+                                                    model = thumb,
+                                                    contentDescription = slotLabels[slotType],
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentScale = ContentScale.Crop,
+                                                )
+                                            } else {
+                                                Icon(
+                                                    Icons.Default.Album,
+                                                    null,
+                                                    modifier = Modifier.size(20.dp),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = slotLabels[slotType].orEmpty(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
                                     }
                                 }
                             }
@@ -357,9 +467,9 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
                         onClick = onDismiss,
                         enabled = !saving,
                         variant = PillVariant.Neutral,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(0.9f),
                     ) {
-                        Text(stringResource(R.string.action_cancel))
+                        Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
                     }
                     ConcentricPillButton(
                         onClick = {
@@ -378,10 +488,10 @@ fun MetadataEditorDialog(song: Song, onDismiss: () -> Unit, onSaved: (Song) -> U
                         },
                         enabled = !saving && !loading && title.isNotBlank(),
                         variant = PillVariant.Primary,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1.25f),
                     ) {
                         if (saving) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary)
-                        else Text(stringResource(R.string.metadata_save))
+                        else Text(stringResource(R.string.metadata_save), maxLines = 1, softWrap = false)
                     }
                 }
             }

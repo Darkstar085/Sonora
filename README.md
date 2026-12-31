@@ -80,7 +80,8 @@ A local-first, privacy-friendly music player for Android, built around your loca
 - Media3-powered playback with queue, previous/next, shuffle, and repeat controls
 - Gapless playback and adjustable crossfade transitions
 - Optional resume playback, playback-position memory, and listening history
-- Optional volume normalization and keep-screen-awake setting
+- Optional ReplayGain volume normalization (Off, Track, or Album) with preamp gain slider and peak limiting
+- Optional keep-screen-awake setting
 - Playback speed controls, background playback, and system media controls
 - Resume playback after transient audio-focus interruptions, including phone calls
 - Now Playing seek bar with tactile thumb lift and compact audio format badges
@@ -96,13 +97,14 @@ A local-first, privacy-friendly music player for Android, built around your loca
 - Parse synced, enhanced word-timestamped, and plain-text lyrics, including signed LRC offset
   metadata
 - Keep the active synced line centered during playback, with tap-to-seek and soft fading edges
+- Save fetched lyrics directly into the audio file's tag manually or with the optional auto-embed toggle
 
 ### Metadata
 
-- Inspect track tags and audio-format information
+- Inspect detailed track info in one shared glass dialog (file size, duration, bit depth, sample rate, CBR/VBR, channels, encoder, ReplayGain, lyrics status, artworks, and copyable path)
 - Edit title, artist, album artist, genre, year, track/disc number, composer, comments, grouping,
   lyrics, copyright, and BPM
-- Add, replace, or remove embedded album artwork
+- Manage multiple embedded artwork slots (front cover, back cover, disc art, and artist photo) without overwriting untouched pictures
 
 ### Themes & Personalization
 

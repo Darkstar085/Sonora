@@ -1208,4 +1208,129 @@ class SonoraComposeUiTest {
         }
         assertTrue(selected == com.sipun.sonora.feature.sorting.SongSortOption.RECENTLY_ADDED)
     }
+
+    @Test
+    fun songInfoDialog_displaysGroupedStatsAudioAndCopyablePath() {
+        var dismissed = false
+        val details = com.sipun.sonora.data.media.SongTechnicalDetails(
+            format = "FLAC",
+            encodingType = "libFLAC 1.4.3",
+            sampleRateHz = 44_100,
+            channels = 2,
+            bitsPerSample = 24,
+            bitRateKbps = 943,
+            isVariableBitRate = true,
+            isLossless = true,
+            fileSizeBytes = 28 * 1024 * 1024L,
+            dateAddedSeconds = 1_766_900_000L,
+            filePath = "/storage/emulated/0/Music/Paper Lanterns.flac",
+            albumArtist = "The Glass Trio",
+            genre = "Ambient",
+            year = 2026,
+            track = 1,
+            disc = 1,
+            composer = "",
+            lyricsStatus = "Embedded · Synced",
+            replayGain = com.sipun.sonora.data.media.ReplayGainInfo(
+                trackGainDb = -7.4f,
+                albumGainDb = -6.2f,
+            ),
+            artworks = listOf(
+                com.sipun.sonora.data.media.ArtworkSlotInfo(3, 1200, 1200, 412_000, "image/jpeg", byteArrayOf(1)),
+                com.sipun.sonora.data.media.ArtworkSlotInfo(4, 1200, 1200, 296_000, "image/jpeg", byteArrayOf(2)),
+            ),
+        )
+        val song = com.sipun.sonora.domain.Song(
+            id = 42L,
+            title = "Paper Lanterns",
+            artist = "The Glass Trio",
+            album = "Lossless Sessions",
+            durationMs = 252_000L,
+            uri = "content://media/external/audio/media/42",
+        )
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.ui.components.SongInfoDialog(
+                    song = song,
+                    onDismiss = { dismissed = true },
+                    initialDetails = details,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Paper Lanterns").assertIsDisplayed()
+        composeRule.onNodeWithText("28.0 MB").assertIsDisplayed()
+        composeRule.onNodeWithText("943 kbps").assertIsDisplayed()
+        composeRule.onNodeWithText("FLAC • Lossless").assertIsDisplayed()
+        composeRule.onNodeWithText("-7.4 / -6.2 dB").assertIsDisplayed()
+        composeRule.onNodeWithText("Embedded · Synced").assertIsDisplayed()
+        composeRule.onNodeWithText("2 slots • 1200×1200").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.action_close)).performClick()
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun playbackSettings_replayGainModeAndAutoEmbedLyrics() {
+        var mode = com.sipun.sonora.data.media.ReplayGainMode.TRACK
+        var autoEmbed = false
+        composeRule.setContent {
+            SonoraTheme {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    com.sipun.sonora.feature.settings.PlaybackSettingsSection(
+                        darkTheme = true,
+                        resumePlayback = false,
+                        onResumePlaybackChange = {},
+                        gaplessPlayback = true,
+                        onGaplessPlaybackChange = {},
+                        crossfadeSeconds = 0,
+                        onCrossfadeChange = {},
+                        normalizeVolume = true,
+                        onNormalizeVolumeChange = {},
+                        keepScreenAwake = false,
+                        onKeepScreenAwakeChange = {},
+                        replayGainMode = mode,
+                        onReplayGainModeChange = { mode = it },
+                        replayGainPreampDb = 1.5f,
+                        onReplayGainPreampChange = {},
+                        autoEmbedLyrics = autoEmbed,
+                        onAutoEmbedLyricsChange = { autoEmbed = it },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.replaygain_album)).performScrollTo().performClick()
+        assertTrue(mode == com.sipun.sonora.data.media.ReplayGainMode.ALBUM)
+        composeRule.onNodeWithText("+1.5 dB").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.settings_auto_embed_lyrics)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun glassLyricsHeader_showsEmbedButtonAndTriggersCallback() {
+        var embeddedClicked = false
+        val song = com.sipun.sonora.domain.Song(
+            id = 7L,
+            title = "Ocean Echoes",
+            artist = "Aria Sen",
+            album = "Night Drive",
+            durationMs = 180_000L,
+            uri = "content://media/external/audio/media/7",
+        )
+        composeRule.setContent {
+            SonoraTheme {
+                com.sipun.sonora.feature.lyrics.GlassLyricsHeaderRow(
+                    song = song,
+                    artworkData = null,
+                    favorite = false,
+                    onToggleFavorite = {},
+                    onClose = {},
+                    lyricsEmbedded = false,
+                    onEmbedLyrics = { embeddedClicked = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.lyrics_embed)).performClick()
+        assertTrue(embeddedClicked)
+    }
 }

@@ -1,6 +1,7 @@
 package com.sipun.sonora.data.preferences
 
 import android.content.Context
+import com.sipun.sonora.data.media.ReplayGainMode
 import com.sipun.sonora.domain.Song
 import kotlinx.coroutines.flow.StateFlow
 
@@ -25,6 +26,9 @@ class SonoraPreferences(context: Context) {
     val excludedFoldersFlow: StateFlow<Set<String>> get() = library.excludedFoldersFlow
     val keepScreenAwakeFlow: StateFlow<Boolean> get() = playback.keepScreenAwakeFlow
     val normalizeVolumeFlow: StateFlow<Boolean> get() = playback.normalizeVolumeFlow
+    val replayGainModeFlow: StateFlow<ReplayGainMode> get() = playback.replayGainModeFlow
+    val replayGainPreampDbFlow: StateFlow<Float> get() = playback.replayGainPreampDbFlow
+    val autoEmbedLyricsFlow: StateFlow<Boolean> get() = playback.autoEmbedLyricsFlow
     val gaplessPlaybackFlow: StateFlow<Boolean> get() = playback.gaplessPlaybackFlow
     val crossfadeSecondsFlow: StateFlow<Int> get() = playback.crossfadeSecondsFlow
     val playbackSpeedFlow: StateFlow<Float> get() = playback.playbackSpeedFlow
@@ -94,6 +98,18 @@ class SonoraPreferences(context: Context) {
     fun normalizeVolume(): Boolean = playback.normalizeVolume()
 
     fun setNormalizeVolume(enabled: Boolean) = playback.setNormalizeVolume(enabled)
+
+    fun replayGainMode(): ReplayGainMode = playback.replayGainMode()
+
+    fun setReplayGainMode(mode: ReplayGainMode) = playback.setReplayGainMode(mode)
+
+    fun replayGainPreampDb(): Float = playback.replayGainPreampDb()
+
+    fun setReplayGainPreampDb(db: Float) = playback.setReplayGainPreampDb(db)
+
+    fun autoEmbedLyrics(): Boolean = playback.autoEmbedLyrics()
+
+    fun setAutoEmbedLyrics(enabled: Boolean) = playback.setAutoEmbedLyrics(enabled)
 
     fun keepScreenAwake(): Boolean = playback.keepScreenAwake()
 

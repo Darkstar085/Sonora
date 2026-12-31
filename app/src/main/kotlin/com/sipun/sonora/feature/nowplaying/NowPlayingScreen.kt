@@ -134,6 +134,7 @@ import com.sipun.sonora.player.PlayerState
 import com.sipun.sonora.player.RepeatMode
 import com.sipun.sonora.ui.components.AddToPlaylistDialog
 import com.sipun.sonora.ui.components.SongArtworkImage
+import com.sipun.sonora.ui.components.SongInfoDialog
 import com.sipun.sonora.ui.components.SonoraBackButton
 import com.sipun.sonora.ui.theme.LocalAccentBrush
 import com.sipun.sonora.ui.theme.LocalGlassBackdrop
@@ -300,6 +301,7 @@ fun NowPlayingScreen(
                 if (khz % 1f == 0f) khz.toInt().toString() else khz.toString(),
             )
         } else fileAudioInfo.sampleRate,
+        bitDepthLabel = if (state.audioBitDepth > 0) "${state.audioBitDepth}-bit" else fileAudioInfo.bitDepthLabel,
     )
     val removedFromLibraryText = stringResource(R.string.remove_from_library)
     val removeFromLibraryFailedText = stringResource(R.string.remove_from_library_failed)

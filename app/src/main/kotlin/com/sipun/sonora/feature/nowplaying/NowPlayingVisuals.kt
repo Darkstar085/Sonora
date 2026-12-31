@@ -263,6 +263,7 @@ internal data class AudioInfo(
     val bitrate: String,
     val format: String,
     val sampleRate: String,
+    val bitDepthLabel: String? = null,
 )
 
 internal fun loadAudioInfo(context: android.content.Context, uriString: String): AudioInfo? {
@@ -312,6 +313,23 @@ internal fun loadAudioInfo(context: android.content.Context, uriString: String):
                     } else {
                         dash
                     },
+                    bitDepthLabel = runCatching {
+                        val ext = mimeType?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "tmp"
+                        val temp = java.io.File.createTempFile("sonora-hdr-", ".$ext", context.cacheDir)
+                        try {
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                temp.outputStream().use { output -> input.copyTo(output) }
+                            }
+                            val props = org.jaudiotagger.kt.AudioTagger.read(kotlinx.io.files.Path(temp.absolutePath)).properties
+                            when {
+                                props.isLossless && props.bitsPerSample > 0 -> "${props.bitsPerSample}-bit"
+                                props.bitRate > 0 -> if (props.isVariableBitRate) "VBR" else "CBR"
+                                else -> null
+                            }
+                        } finally {
+                            temp.delete()
+                        }
+                    }.getOrNull(),
                 )
             }
         } finally {
@@ -370,6 +388,10 @@ internal fun AudioInfoPill(
             AudioInfoItem(Icons.Default.Description, info.format, Modifier.weight(1f, fill = false))
             AudioInfoDivider()
             AudioInfoItem(Icons.Default.GraphicEq, info.sampleRate, Modifier.weight(1f, fill = false))
+            if (!info.bitDepthLabel.isNullOrBlank()) {
+                AudioInfoDivider()
+                AudioInfoItem(Icons.Default.GraphicEq, info.bitDepthLabel, Modifier.weight(1f, fill = false))
+            }
         }
     }
 }

@@ -43,6 +43,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.SaveAlt
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.rounded.Close
@@ -150,13 +153,70 @@ fun LyricsScreen(playerController: PlayerController, onBack: () -> Unit) {
     var lyrics by remember { mutableStateOf<Lyrics?>(null) }
     var loading by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
+    var lyricsEmbedded by remember(state.currentSong?.id) { mutableStateOf(false) }
+    var pendingEmbedTrigger by remember { mutableIntStateOf(0) }
+    val embedSuccessMsg = stringResource(R.string.lyrics_embed_success)
+    val embedFailedMsg = stringResource(R.string.lyrics_embed_failed)
+    val embedScope = androidx.compose.runtime.rememberCoroutineScope()
+    val writeAccessLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            pendingEmbedTrigger += 1
+        }
+    }
+
+    fun triggerEmbedLyrics(targetSong: Song, targetLyrics: Lyrics, silent: Boolean = false) {
+        embedScope.launch {
+            val text = com.sipun.sonora.data.media.AudioMetadataEditor.formatLyricsAsLrc(targetLyrics)
+            if (text.isBlank()) return@launch
+            runCatching {
+                com.sipun.sonora.data.media.AudioMetadataEditor.embedLyrics(context, targetSong, text)
+            }.onSuccess {
+                lyricsEmbedded = true
+                if (!silent) {
+                    android.widget.Toast.makeText(context, embedSuccessMsg, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }.onFailure { err ->
+                if (!silent && err is com.sipun.sonora.data.media.MediaWriteAccessRequiredException) {
+                    val sender = com.sipun.sonora.data.media.AudioMetadataEditor.getWriteRequestIntentSender(
+                        context,
+                        targetSong.uri.toUri(),
+                    )
+                    if (sender != null) {
+                        writeAccessLauncher.launch(androidx.activity.result.IntentSenderRequest.Builder(sender).build())
+                    }
+                } else if (!silent) {
+                    android.widget.Toast.makeText(context, embedFailedMsg, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(pendingEmbedTrigger) {
+        if (pendingEmbedTrigger == 0) return@LaunchedEffect
+        val targetSong = state.currentSong ?: return@LaunchedEffect
+        val targetLyrics = lyrics ?: return@LaunchedEffect
+        triggerEmbedLyrics(targetSong, targetLyrics)
+    }
 
     LaunchedEffect(state.currentSong?.id, retry) {
         val song = state.currentSong ?: return@LaunchedEffect
         loading = true
         lyrics = null
+        lyricsEmbedded = false
         try {
-            lyrics = repository.get(song, forceRefresh = retry > 0)
+            val fetched = repository.get(song, forceRefresh = retry > 0)
+            lyrics = fetched
+            if (fetched != null && fetched.lines.isNotEmpty() && preferences.autoEmbedLyrics()) {
+                val sender = com.sipun.sonora.data.media.AudioMetadataEditor.getWriteRequestIntentSender(
+                    context,
+                    song.uri.toUri(),
+                )
+                if (sender == null) {
+                    triggerEmbedLyrics(song, fetched, silent = true)
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -177,6 +237,10 @@ fun LyricsScreen(playerController: PlayerController, onBack: () -> Unit) {
             isPlaying = state.isPlaying,
             playbackSpeed = state.playbackSpeed,
             favorite = song.id in favoriteIds,
+            lyricsEmbedded = lyricsEmbedded,
+            onEmbedLyrics = lyrics?.takeIf { it.lines.isNotEmpty() }?.let { activeLyrics ->
+                { triggerEmbedLyrics(song, activeLyrics) }
+            },
             onToggleFavorite = { preferences.toggleFavorite(song.id) },
             onRetry = { retry++ },
             onSeek = playerController::seekTo,
@@ -209,6 +273,8 @@ private fun GlassLyricsScreen(
     isPlaying: Boolean,
     playbackSpeed: Float,
     favorite: Boolean,
+    lyricsEmbedded: Boolean = false,
+    onEmbedLyrics: (() -> Unit)? = null,
     onToggleFavorite: () -> Unit,
     onRetry: () -> Unit,
     onSeek: (Long) -> Unit,
@@ -355,6 +421,8 @@ private fun GlassLyricsScreen(
                             song = song,
                             artworkData = artworkData,
                             favorite = favorite,
+                            lyricsEmbedded = lyricsEmbedded,
+                            onEmbedLyrics = onEmbedLyrics,
                             onToggleFavorite = onToggleFavorite,
                             onClose = onBack,
                             modifier = Modifier
@@ -467,6 +535,8 @@ internal fun GlassLyricsHeaderRow(
     onToggleFavorite: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    lyricsEmbedded: Boolean = false,
+    onEmbedLyrics: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier,
@@ -510,6 +580,18 @@ internal fun GlassLyricsHeaderRow(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (onEmbedLyrics != null) {
+                GlassCircleIconButton(onClick = onEmbedLyrics) {
+                    Icon(
+                        imageVector = if (lyricsEmbedded) Icons.Rounded.Check else Icons.Rounded.SaveAlt,
+                        contentDescription = stringResource(
+                            if (lyricsEmbedded) R.string.lyrics_embedded else R.string.lyrics_embed,
+                        ),
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
             var favBurstKey by remember(song.id) { mutableStateOf(0) }
             GlassCircleIconButton(
                 onClick = {

@@ -3,6 +3,7 @@ package com.sipun.sonora.data.preferences
 import android.content.Context
 import androidx.core.content.edit
 import com.sipun.sonora.R
+import com.sipun.sonora.data.media.ReplayGainMode
 import com.sipun.sonora.domain.Song
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +20,9 @@ internal class PlaybackPreferences(context: Context) {
 
     val keepScreenAwakeFlow: StateFlow<Boolean> get() = _keepScreenAwake.asStateFlow()
     val normalizeVolumeFlow: StateFlow<Boolean> get() = _normalizeVolume.asStateFlow()
+    val replayGainModeFlow: StateFlow<ReplayGainMode> get() = _replayGainMode.asStateFlow()
+    val replayGainPreampDbFlow: StateFlow<Float> get() = _replayGainPreampDb.asStateFlow()
+    val autoEmbedLyricsFlow: StateFlow<Boolean> get() = _autoEmbedLyrics.asStateFlow()
     val gaplessPlaybackFlow: StateFlow<Boolean> get() = _gaplessPlayback.asStateFlow()
     val crossfadeSecondsFlow: StateFlow<Int> get() = _crossfadeSeconds.asStateFlow()
     val playbackSpeedFlow: StateFlow<Float> get() = _playbackSpeed.asStateFlow()
@@ -150,8 +154,35 @@ internal class PlaybackPreferences(context: Context) {
     fun normalizeVolume(): Boolean = _normalizeVolume.value
 
     fun setNormalizeVolume(enabled: Boolean) {
-        preferences.edit { putBoolean(KEY_NORMALIZE_VOLUME, enabled) }
+        val mode = if (enabled) ReplayGainMode.TRACK else ReplayGainMode.OFF
+        setReplayGainMode(mode)
+    }
+
+    fun replayGainMode(): ReplayGainMode = _replayGainMode.value
+
+    fun setReplayGainMode(mode: ReplayGainMode) {
+        val enabled = mode != ReplayGainMode.OFF
+        preferences.edit {
+            putString(KEY_REPLAYGAIN_MODE, mode.key)
+            putBoolean(KEY_NORMALIZE_VOLUME, enabled)
+        }
+        _replayGainMode.value = mode
         _normalizeVolume.value = enabled
+    }
+
+    fun replayGainPreampDb(): Float = _replayGainPreampDb.value
+
+    fun setReplayGainPreampDb(db: Float) {
+        val clamped = db.coerceIn(-6f, 6f)
+        preferences.edit { putFloat(KEY_REPLAYGAIN_PREAMP_DB, clamped) }
+        _replayGainPreampDb.value = clamped
+    }
+
+    fun autoEmbedLyrics(): Boolean = _autoEmbedLyrics.value
+
+    fun setAutoEmbedLyrics(enabled: Boolean) {
+        preferences.edit { putBoolean(KEY_AUTO_EMBED_LYRICS, enabled) }
+        _autoEmbedLyrics.value = enabled
     }
 
     fun keepScreenAwake(): Boolean = _keepScreenAwake.value
@@ -203,6 +234,9 @@ internal class PlaybackPreferences(context: Context) {
         const val KEY_GAPLESS_PLAYBACK = "gapless_playback"
         const val KEY_CROSSFADE_SECONDS = "crossfade_seconds"
         const val KEY_NORMALIZE_VOLUME = "normalize_volume"
+        const val KEY_REPLAYGAIN_MODE = "replaygain_mode"
+        const val KEY_REPLAYGAIN_PREAMP_DB = "replaygain_preamp_db"
+        const val KEY_AUTO_EMBED_LYRICS = "auto_embed_lyrics"
         const val KEY_KEEP_SCREEN_AWAKE = "keep_screen_awake"
         const val KEY_PLAYBACK_SPEED = "playback_speed"
         const val MAX_LISTENING_HISTORY = 10
@@ -212,6 +246,9 @@ internal class PlaybackPreferences(context: Context) {
         private var initialized = false
         private val _keepScreenAwake = MutableStateFlow(false)
         private val _normalizeVolume = MutableStateFlow(false)
+        private val _replayGainMode = MutableStateFlow(ReplayGainMode.OFF)
+        private val _replayGainPreampDb = MutableStateFlow(0f)
+        private val _autoEmbedLyrics = MutableStateFlow(false)
         private val _gaplessPlayback = MutableStateFlow(true)
         private val _crossfadeSeconds = MutableStateFlow(2)
         private val _playbackSpeed = MutableStateFlow(1f)
@@ -222,7 +259,17 @@ internal class PlaybackPreferences(context: Context) {
             synchronized(this) {
                 if (initialized) return
                 _keepScreenAwake.value = prefs.getBoolean(KEY_KEEP_SCREEN_AWAKE, false)
-                _normalizeVolume.value = prefs.getBoolean(KEY_NORMALIZE_VOLUME, false)
+                val savedNormalize = prefs.getBoolean(KEY_NORMALIZE_VOLUME, false)
+                val savedModeKey = prefs.getString(KEY_REPLAYGAIN_MODE, null)
+                val resolvedMode = when {
+                    savedModeKey != null -> ReplayGainMode.fromKey(savedModeKey)
+                    savedNormalize -> ReplayGainMode.TRACK
+                    else -> ReplayGainMode.OFF
+                }
+                _replayGainMode.value = resolvedMode
+                _normalizeVolume.value = resolvedMode != ReplayGainMode.OFF
+                _replayGainPreampDb.value = prefs.getFloat(KEY_REPLAYGAIN_PREAMP_DB, 0f).coerceIn(-6f, 6f)
+                _autoEmbedLyrics.value = prefs.getBoolean(KEY_AUTO_EMBED_LYRICS, false)
                 _gaplessPlayback.value = prefs.getBoolean(KEY_GAPLESS_PLAYBACK, true)
                 _crossfadeSeconds.value =
                     prefs.getInt(KEY_CROSSFADE_SECONDS, 2).coerceIn(0, MAX_CROSSFADE_SECONDS)

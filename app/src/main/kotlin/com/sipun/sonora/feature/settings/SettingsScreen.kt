@@ -119,6 +119,9 @@ fun SettingsScreen(
     val gaplessPlayback by playbackPreferences.gaplessPlaybackFlow.collectAsStateWithLifecycle()
     val crossfadeSeconds by playbackPreferences.crossfadeSecondsFlow.collectAsStateWithLifecycle()
     val normalizeVolume by playbackPreferences.normalizeVolumeFlow.collectAsStateWithLifecycle()
+    val replayGainMode by playbackPreferences.replayGainModeFlow.collectAsStateWithLifecycle()
+    val replayGainPreampDb by playbackPreferences.replayGainPreampDbFlow.collectAsStateWithLifecycle()
+    val autoEmbedLyrics by playbackPreferences.autoEmbedLyricsFlow.collectAsStateWithLifecycle()
     val keepScreenAwake by playbackPreferences.keepScreenAwakeFlow.collectAsStateWithLifecycle()
     var showFolderDialog by rememberSaveable { mutableStateOf(false) }
     var showSupportSheet by rememberSaveable { mutableStateOf(false) }
@@ -409,6 +412,12 @@ fun SettingsScreen(
                             onCrossfadeChange = playbackPreferences::setCrossfadeSeconds,
                             normalizeVolume = normalizeVolume,
                             onNormalizeVolumeChange = playbackPreferences::setNormalizeVolume,
+                            replayGainMode = replayGainMode,
+                            onReplayGainModeChange = playbackPreferences::setReplayGainMode,
+                            replayGainPreampDb = replayGainPreampDb,
+                            onReplayGainPreampChange = playbackPreferences::setReplayGainPreampDb,
+                            autoEmbedLyrics = autoEmbedLyrics,
+                            onAutoEmbedLyricsChange = playbackPreferences::setAutoEmbedLyrics,
                             keepScreenAwake = keepScreenAwake,
                             onKeepScreenAwakeChange = playbackPreferences::setKeepScreenAwake,
                             musicPermissionAllowed = musicPermissionAllowed,
@@ -511,6 +520,12 @@ fun SettingsScreen(
                                 onCrossfadeChange = playbackPreferences::setCrossfadeSeconds,
                                 normalizeVolume = normalizeVolume,
                                 onNormalizeVolumeChange = playbackPreferences::setNormalizeVolume,
+                                replayGainMode = replayGainMode,
+                                onReplayGainModeChange = playbackPreferences::setReplayGainMode,
+                                replayGainPreampDb = replayGainPreampDb,
+                                onReplayGainPreampChange = playbackPreferences::setReplayGainPreampDb,
+                                autoEmbedLyrics = autoEmbedLyrics,
+                                onAutoEmbedLyricsChange = playbackPreferences::setAutoEmbedLyrics,
                                 keepScreenAwake = keepScreenAwake,
                                 onKeepScreenAwakeChange = playbackPreferences::setKeepScreenAwake,
                                 musicPermissionAllowed = musicPermissionAllowed,
@@ -684,6 +699,12 @@ private fun SettingsCategoryDetail(
     onCrossfadeChange: (Int) -> Unit,
     normalizeVolume: Boolean,
     onNormalizeVolumeChange: (Boolean) -> Unit,
+    replayGainMode: com.sipun.sonora.data.media.ReplayGainMode,
+    onReplayGainModeChange: (com.sipun.sonora.data.media.ReplayGainMode) -> Unit,
+    replayGainPreampDb: Float,
+    onReplayGainPreampChange: (Float) -> Unit,
+    autoEmbedLyrics: Boolean,
+    onAutoEmbedLyricsChange: (Boolean) -> Unit,
     keepScreenAwake: Boolean,
     onKeepScreenAwakeChange: (Boolean) -> Unit,
     musicPermissionAllowed: Boolean,
@@ -736,6 +757,12 @@ private fun SettingsCategoryDetail(
                 onCrossfadeChange = onCrossfadeChange,
                 normalizeVolume = normalizeVolume,
                 onNormalizeVolumeChange = onNormalizeVolumeChange,
+                replayGainMode = replayGainMode,
+                onReplayGainModeChange = onReplayGainModeChange,
+                replayGainPreampDb = replayGainPreampDb,
+                onReplayGainPreampChange = onReplayGainPreampChange,
+                autoEmbedLyrics = autoEmbedLyrics,
+                onAutoEmbedLyricsChange = onAutoEmbedLyricsChange,
                 keepScreenAwake = keepScreenAwake,
                 onKeepScreenAwakeChange = onKeepScreenAwakeChange,
             )
